@@ -12,6 +12,18 @@ import { readBoundedUtf8 } from "./read-bounded-utf8.ts";
 
 const execFileAsync = promisify(execFile);
 
+export const PINNED_CODEX_VERSIONS = ["codex-cli 0.149.0", "codex-cli 0.172.0"] as const;
+export function assertCodexVersion(version: string): void {
+  if (!(PINNED_CODEX_VERSIONS as readonly string[]).includes(version.trim())) throw new Error("Unsupported Codex CLI; inference isolation requires pinned 0.149.0 or 0.172.0");
+}
+export function codexBinary(agentKey?: string, env: Record<string,string|undefined> = process.env): string {
+  const suffix = agentKey?.toUpperCase().replace(/[^A-Z0-9]/g,"_");
+  const binary = (suffix ? env["CODEX_BIN_" + suffix]?.trim() : undefined) || env.CODEX_BIN?.trim();
+  if (!binary || !isAbsolute(binary)) throw new Error("CODEX_BIN or its role override must be an absolute path to pinned CLI 0.149.0 or 0.172.0");
+  return binary;
+}
+
+
 export function inferenceCatalog(raw: string, requested?: string): { catalog: any; model: string } {
   const catalog = JSON.parse(raw);
   if (!Array.isArray(catalog.models) || !catalog.models.length) throw new Error("Invalid bundled Codex model catalog");
@@ -73,13 +85,12 @@ export function parseCodexReply(raw: string, params: Anthropic.MessageCreatePara
 
 export async function callCodex(params: Anthropic.MessageCreateParamsNonStreaming, onUsage?: (input: number, output: number) => void, agentKey?: string): Promise<Anthropic.Message> {
   if (!process.env.CODEX_AUTH_HOME || !isAbsolute(process.env.CODEX_AUTH_HOME)) throw new Error("CODEX_AUTH_HOME is required; authorize Codex before switching");
-  const binary = process.env.CODEX_BIN;
-  if (!binary || !isAbsolute(binary)) throw new Error("CODEX_BIN must be an absolute path to verified CLI 0.149.0");
+  const binary = codexBinary(agentKey);
   const dir = await mkdtemp(join(tmpdir(), "agent-codex-"));
   try {
     const childEnv = { PATH: process.env.PATH, HOME: dir, CODEX_HOME: process.env.CODEX_AUTH_HOME };
     const version = await execFileAsync(binary, ["--version"], { cwd: dir, env: childEnv, timeout: 10_000, maxBuffer: 4096 });
-    if (version.stdout.trim() !== "codex-cli 0.149.0") throw new Error("Unsupported Codex CLI; inference isolation requires 0.149.0");
+    assertCodexVersion(version.stdout);
     const catalogResult = await execFileAsync(binary, ["debug", "models", "--bundled"], { cwd: dir, env: childEnv, timeout: 10_000, maxBuffer: 4 * OUTPUT_LIMIT });
     const role = roleModel(agentKey, "codex");
     const { catalog, model } = inferenceCatalog(catalogResult.stdout, role.model ?? process.env.CODEX_MODEL?.trim());

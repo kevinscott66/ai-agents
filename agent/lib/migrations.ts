@@ -1,3 +1,4 @@
+import { SAMOKAT_ORDER_SCHEMA } from "./samokat-orders.ts";
 /**
  * Идемпотентные миграции схемы для мультиагентной системы (этап 3).
  * Применяются по имени; уже применённые пропускаются.
@@ -1832,6 +1833,11 @@ export const MIGRATIONS: Migration[] = [
       for (const c of CHARACTERS) ins.run(c.key, c.key === "orchestrator" ? 1 : 0);
     },
   },
+  { name: "070_samokat_orders", up: (db) => {
+    db.exec(SAMOKAT_ORDER_SCHEMA);
+    const ins=db.prepare("INSERT OR IGNORE INTO permissions(agent_key,action_type,allowed,requires_approval) VALUES(?,'SAMOKAT_REQUEST_ORDER',?,1)");
+    for(const c of CHARACTERS) ins.run(c.key,c.key === "orchestrator" ? 1 : 0);
+  } },
 ];
 
 /**

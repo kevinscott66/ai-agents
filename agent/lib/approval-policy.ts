@@ -47,6 +47,7 @@ export const ACTION_CATEGORY: Readonly<Record<string, ApprovalCategory>> = Objec
   CLOUDFLARE_DNS: "dns",
   ORDER_TAXI: "money",
   TAXI_CANCEL: "money",
+  SAMOKAT_REQUEST_ORDER: "money",
   ORDER_FOOD: "money",
   ORDER_DELIVERY: "money",
   DELIVERY_CANCEL: "money",

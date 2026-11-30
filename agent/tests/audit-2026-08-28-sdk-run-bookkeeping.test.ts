@@ -103,6 +103,8 @@ describe("набор безопасных тулзов", () => {
         "SEARCH_WIKI",
         "TAXI_QUOTE",
         "TAXI_STATUS",
+        "SAMOKAT_STATUS",
+        "SAMOKAT_READ",
         "SHOP_PLACES",
         "SHOP_QUOTE",
         "SHOP_STATUS",
@@ -155,4 +157,9 @@ describe("охранители по исходнику", () => {
     expect(SRC).toContain("if (!SDK_SIDE_EFFECT_FREE_TOOLS.has(t.name)) stats.executed += 1;");
     expect(SRC).not.toContain("\n      stats.executed += 1;");
   });
+});
+
+test("Samokat cart and persisted quote preparation prevent SDK fallback replay", () => {
+  expect(SDK_SIDE_EFFECT_FREE_TOOLS.has("SAMOKAT_CART")).toBe(false);
+  expect(SDK_SIDE_EFFECT_FREE_TOOLS.has("SAMOKAT_PREPARE")).toBe(false);
 });

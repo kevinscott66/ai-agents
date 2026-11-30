@@ -172,6 +172,8 @@ const DYNAMIC_PREFIXES = [
  */
 const DECLARED_WITHOUT_READER: Record<string, string> = {
   USE_AGENT_SDK: "читается через shouldUseSubscription(source)",
+  CODEX_BIN: "читается через codexBinary(agentKey, env), env.CODEX_BIN; проверено codex-runtime.test.ts",
+  CODEX_BIN_ORCHESTRATOR: "читается через codexBinary: env[CODEX_BIN_ + role suffix]; проверено codex-runtime.test.ts",
   // Токены ролей читаются через `process.env[def.envToken]` — имена приходят из
   // CHARACTERS, статически их в коде нет. Совпадение пиннит env-example-tokens.
   ...Object.fromEntries(
