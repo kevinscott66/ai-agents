@@ -40,6 +40,7 @@ import { log } from "./log.ts";
 
 /** Приватный контент: переписка, вики, промпты, аудит с payload. */
 const BLOCKED_TABLES = [
+  "samokat_quotes", "samokat_orders",
   "messages",
   "messages_archive",
   "wiki_fts",

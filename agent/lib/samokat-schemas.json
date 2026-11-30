@@ -1,0 +1,583 @@
+{
+  "showcase_get_category": {
+    "type": "object",
+    "properties": {
+      "showcaseId": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "category": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "showcaseId",
+      "category"
+    ]
+  },
+  "showcase_get_product": {
+    "type": "object",
+    "properties": {
+      "showcaseId": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "product": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "showcaseId",
+      "product"
+    ]
+  },
+  "showcase_get_products": {
+    "type": "object",
+    "properties": {
+      "showcaseId": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "productIds": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    },
+    "required": [
+      "showcaseId",
+      "productIds"
+    ]
+  },
+  "showcase_resolve_showcase": {
+    "type": "object",
+    "properties": {
+      "addressId": {
+        "type": "integer",
+        "format": "int64"
+      },
+      "gisAddressId": {
+        "type": "string"
+      }
+    },
+    "required": []
+  },
+  "showcase_search_products": {
+    "type": "object",
+    "properties": {
+      "showcaseId": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "query": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "showcaseId",
+      "query"
+    ]
+  },
+  "cart_add_to_cart": {
+    "type": "object",
+    "properties": {
+      "showcaseId": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "cartId": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "cartVersion": {
+        "type": "integer",
+        "format": "int32"
+      },
+      "productId": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "quantity": {
+        "type": "integer",
+        "format": "int32"
+      }
+    },
+    "required": [
+      "showcaseId",
+      "cartId",
+      "cartVersion",
+      "productId",
+      "quantity"
+    ]
+  },
+  "cart_clear_cart": {
+    "type": "object",
+    "properties": {
+      "showcaseId": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "cartId": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "cartVersion": {
+        "type": "integer",
+        "format": "int32"
+      }
+    },
+    "required": [
+      "showcaseId",
+      "cartId",
+      "cartVersion"
+    ]
+  },
+  "cart_get_cart": {
+    "type": "object",
+    "properties": {
+      "showcaseId": {
+        "type": "string",
+        "format": "uuid"
+      }
+    },
+    "required": [
+      "showcaseId"
+    ]
+  },
+  "cart_remove_from_cart": {
+    "type": "object",
+    "properties": {
+      "showcaseId": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "cartId": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "cartVersion": {
+        "type": "integer",
+        "format": "int32"
+      },
+      "productId": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "quantity": {
+        "type": "integer",
+        "format": "int32"
+      }
+    },
+    "required": [
+      "showcaseId",
+      "cartId",
+      "cartVersion",
+      "productId",
+      "quantity"
+    ]
+  },
+  "user_add_address": {
+    "type": "object",
+    "properties": {
+      "request": {
+        "type": "object",
+        "properties": {
+          "comment": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "entrance": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "flat": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "floor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "gisAddressId": {
+            "type": "string"
+          },
+          "intercom": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "gisAddressId"
+        ]
+      }
+    },
+    "required": [
+      "request"
+    ]
+  },
+  "user_address_cities": {
+    "type": "object",
+    "properties": {},
+    "required": []
+  },
+  "user_addresses": {
+    "type": "object",
+    "properties": {},
+    "required": []
+  },
+  "user_payment_types": {
+    "type": "object",
+    "properties": {},
+    "required": []
+  },
+  "user_search_addresses": {
+    "type": "object",
+    "properties": {
+      "cityId": {
+        "type": "string"
+      },
+      "query": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "cityId",
+      "query"
+    ]
+  },
+  "user_select_address": {
+    "type": "object",
+    "properties": {
+      "addressId": {
+        "type": "integer",
+        "format": "int64"
+      }
+    },
+    "required": [
+      "addressId"
+    ]
+  },
+  "user_update_address": {
+    "type": "object",
+    "properties": {
+      "request": {
+        "type": "object",
+        "properties": {
+          "addressId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "comment": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "entrance": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "flat": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "floor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "intercom": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "addressId"
+        ]
+      }
+    },
+    "required": [
+      "request"
+    ]
+  },
+  "user_update_address_comment": {
+    "type": "object",
+    "properties": {
+      "addressId": {
+        "type": "integer",
+        "format": "int64"
+      },
+      "comment": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "addressId",
+      "comment"
+    ]
+  },
+  "settings_get_settings": {
+    "type": "object",
+    "properties": {
+      "showcaseId": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "addressId": {
+        "type": "integer",
+        "format": "int64"
+      }
+    },
+    "required": [
+      "showcaseId",
+      "addressId"
+    ]
+  },
+  "checkout_checkout_cart": {
+    "type": "object",
+    "properties": {
+      "request": {
+        "type": "object",
+        "properties": {
+          "cart": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "version": {
+                "type": "integer",
+                "format": "int32"
+              }
+            },
+            "required": [
+              "id",
+              "version"
+            ]
+          },
+          "delivery": {
+            "type": "object",
+            "properties": {
+              "addressId": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "addressVersion": {
+                "type": "string"
+              },
+              "silent": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "addressId",
+              "addressVersion",
+              "silent"
+            ]
+          },
+          "payment": {
+            "anyOf": [
+              {
+                "allOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "deepLink": {
+                        "type": "string"
+                      },
+                      "type": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "deepLink"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "DIGITAL_RUBLE"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "bindingId": {
+                        "type": "integer",
+                        "format": "int64"
+                      },
+                      "type": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "bindingId"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "BOUND_CARD"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "deepLink": {
+                        "type": "string"
+                      },
+                      "type": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "deepLink"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "SBER_PAY"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "const": "CARD"
+                  }
+                },
+                "required": [
+                  "type"
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "deepLink": {
+                        "type": "string"
+                      },
+                      "type": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "deepLink"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "SBP"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "cart",
+          "delivery",
+          "payment"
+        ]
+      }
+    },
+    "required": [
+      "request"
+    ]
+  },
+  "checkout_find_checkout": {
+    "type": "object",
+    "properties": {
+      "checkoutId": {
+        "type": "string",
+        "format": "uuid"
+      }
+    },
+    "required": [
+      "checkoutId"
+    ]
+  },
+  "order_cancel_order": {
+    "type": "object",
+    "properties": {
+      "orderId": {
+        "type": "string",
+        "format": "uuid"
+      }
+    },
+    "required": [
+      "orderId"
+    ]
+  },
+  "order_find_order": {
+    "type": "object",
+    "properties": {
+      "orderId": {
+        "type": "string",
+        "format": "uuid"
+      }
+    },
+    "required": [
+      "orderId"
+    ]
+  },
+  "order_tracking_get": {
+    "type": "object",
+    "properties": {},
+    "required": []
+  }
+}

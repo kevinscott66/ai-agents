@@ -547,6 +547,7 @@ const PREVIEW_BY_ACTION: Record<
   // Маршрут, тариф, цена и потолок списания — то же, что подпишет телефон.
   ORDER_TAXI: (p) => describeTaxiPayload(p, limitsFromEnv().deviationPct),
   TAXI_CANCEL: () => "отменить текущий заказ такси (отмена может быть платной)",
+  SAMOKAT_REQUEST_ORDER: (p) => str(p,"summary"),
   ORDER_FOOD: (p) => describeOrderFood(p, limitsFromEnv().deviationPct),
   MARKET_PURCHASE: (p) => describeOrderFood({ ...p, service: "market" }, limitsFromEnv().deviationPct),
   ORDER_DELIVERY: (p) => describeDeliveryPayload(p, limitsFromEnv().deviationPct),
@@ -683,7 +684,7 @@ export function approvalPreview(
   // Сообщение от имени владельца не обрезаем: одобрять половину текста нельзя.
   // Изменение DNS тоже: TXT до 2048 символов одобряется целиком.
   // Заказ такси — тоже: адреса одобряются целиком. Задача на код — тоже.
-  if (actionType === "USERBOT_SEND_DM" || actionType === "CODE_TASK" || actionType === "CLOUDFLARE_DNS" || actionType === "ORDER_TAXI" || actionType === "ORDER_FOOD" ||
+  if (actionType === "USERBOT_SEND_DM" || actionType === "CODE_TASK" || actionType === "CLOUDFLARE_DNS" || actionType === "ORDER_TAXI" || actionType === "SAMOKAT_REQUEST_ORDER" || actionType === "ORDER_FOOD" ||
     actionType === "MARKET_PURCHASE" || actionType === "ORDER_DELIVERY") return flat;
   return flat.length > limit ? `${flat.slice(0, limit - 1)}…` : flat;
 }

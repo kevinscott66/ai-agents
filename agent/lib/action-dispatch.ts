@@ -1,3 +1,4 @@
+import { handleSamokatOrder } from "./dispatch/samokat.ts";
 /**
  * R-A: единый диспатчер действий агентов.
  *
@@ -1004,6 +1005,7 @@ export async function dispatchAction<T extends ActionType>(
         const p = payload as PayloadByType["TAXI_CANCEL"];
         return await handleTaxiCancel(p, ctx);
       }
+      case "SAMOKAT_REQUEST_ORDER": return await handleSamokatOrder(payload as PayloadByType["SAMOKAT_REQUEST_ORDER"],ctx);
       case "ORDER_FOOD": {
         const p = payload as PayloadByType["ORDER_FOOD"];
         return await handleOrderFood(p, ctx);

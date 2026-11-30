@@ -1,3 +1,4 @@
+import { samokatOrderPayload } from "./samokat.ts";
 /**
  * R4 (T-112 follow-up): Payload-building helpers extracted from action-dispatch.ts.
  *
@@ -990,6 +991,10 @@ export function buildPayload<T extends ActionType>(
     case "TAXI_CANCEL": {
       const payload: PayloadFor<"TAXI_CANCEL"> = {};
       return { ok: true, payload: payload as PayloadFor<T> };
+    }
+    case "SAMOKAT_REQUEST_ORDER": {
+      const payload = samokatOrderPayload(i.quote_id,i.quote_digest);
+      return payload ? {ok:true,payload:payload as PayloadFor<T>} : {ok:false,error:"samokat_quote_expired"};
     }
     case "ORDER_FOOD": {
       const service = normalizeShopService(i.service);

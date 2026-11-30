@@ -91,3 +91,39 @@ console.log(JSON.stringify({accepted,charged}));`);
     }
   } finally { await rm(dir, {recursive: true, force: true}); }
 }, 15_000); // Six isolated multi-process scenarios may exceed the default 5s under build load.
+
+import { assertCodexVersion,codexBinary,DISABLED_CODEX_FEATURES } from "../lib/codex-runtime.ts";
+test("only both verified pinned CLI versions are accepted",()=>{
+ for(const version of ["codex-cli 0.149.0","codex-cli 0.172.0"]) expect(()=>assertCodexVersion(version)).not.toThrow();
+ for(const version of ["codex-cli 0.150.0","codex-cli 0.173.0","codex-cli 0.172.0-dev","codex-cli 0.172.1", "0.172.0"]) expect(()=>assertCodexVersion(version)).toThrow("Unsupported Codex CLI");
+});
+test("role binary override keeps other roles on the shared executable",()=>{
+ const env={CODEX_BIN:"/verified/old/codex",CODEX_BIN_ORCHESTRATOR:"/verified/new/codex",CODEX_BIN_QA_SVG_FALLBACK:"/verified/qa/codex"};
+ expect(codexBinary("orchestrator",env)).toBe("/verified/new/codex");expect(codexBinary("backend",env)).toBe("/verified/old/codex");expect(codexBinary(undefined,env)).toBe("/verified/old/codex");expect(codexBinary("qa:svg-fallback",env)).toBe("/verified/qa/codex");
+ expect(()=>codexBinary("orchestrator",{...env,CODEX_BIN_ORCHESTRATOR:"relative/codex"})).toThrow("absolute path");
+ expect(codexBinary("orchestrator",{...env,CODEX_BIN_ORCHESTRATOR:" "})).toBe("/verified/old/codex");
+});
+test("both pinned binaries preserve all inference isolation arguments for a role override",async()=>{
+ const dir=await mkdtemp(join(tmpdir(),"codex-pins-test-"));
+ try{
+  for(const version of ["0.149.0","0.172.0"]){
+   const fake=join(dir,`codex-${version}.ts`), runner=join(dir,`runner-${version}.ts`);
+   await writeFile(fake,`#!${process.execPath}
+const args=process.argv.slice(2);
+if(args[0]==='--version'){console.log('codex-cli ${version}');process.exit(0);}
+if(args[0]==='debug'){console.log(JSON.stringify({models:[{slug:'gpt-6.2-astra',visibility:'list',priority:1,supported_reasoning_levels:[{effort:'high'}],apply_patch_tool_type:'freeform'}]}));process.exit(0);}
+const disabled=${JSON.stringify(DISABLED_CODEX_FEATURES)};
+if(disabled.some(f=>!args.some((a,i)=>a==='--disable'&&args[i+1]===f))||!args.includes('--ignore-user-config')||!args.includes('--ephemeral')||!args.includes('read-only')||!args.includes('web_search="disabled"')||!args.includes('model_reasoning_effort="high"')||process.env.TEST_SERVICE_SECRET)process.exit(3);
+const catalogPath=JSON.parse(args[args.findIndex(a=>a.startsWith('model_catalog_json='))].slice('model_catalog_json='.length));
+if(JSON.parse(await Bun.file(catalogPath).text()).models.some(m=>m.apply_patch_tool_type!==null))process.exit(5);
+await Bun.write(args[args.indexOf('--output-last-message')+1],JSON.stringify({text:'isolated',tool_calls:[]}));
+console.log(JSON.stringify({type:'turn.completed',usage:{input_tokens:10,output_tokens:2}}));
+`);
+   await chmod(fake,0o700);
+   await writeFile(runner,`import{callCodex}from ${JSON.stringify(new URL("../lib/codex-runtime.ts",import.meta.url).pathname)};const result=await callCodex(${JSON.stringify(params)},undefined,'orchestrator');console.log(JSON.stringify({model:result.model,text:result.content[0].text}));`);
+   const proc=Bun.spawn([process.execPath,runner],{env:{...process.env,CODEX_BIN:"/not-selected",CODEX_BIN_ORCHESTRATOR:fake,CODEX_AUTH_HOME:dir,CODEX_MODEL_ORCHESTRATOR:"gpt-6.2-astra",AGENT_EFFORT_ORCHESTRATOR:"high",TEST_SERVICE_SECRET:"test-only"},stdout:"pipe",stderr:"pipe"});
+   const [code,out,err]=await Promise.all([proc.exited,new Response(proc.stdout).text(),new Response(proc.stderr).text()]);
+   expect({version,code,err}).toEqual({version,code:0,err:""});expect(JSON.parse(out)).toEqual({model:"gpt-6.2-astra",text:"isolated"});
+  }
+ }finally{await rm(dir,{recursive:true,force:true});}
+},15000);

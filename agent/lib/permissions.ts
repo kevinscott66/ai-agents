@@ -53,6 +53,7 @@ export const ACTION_TYPES = [
   "ORDER_TAXI",
   "TAXI_CANCEL",
   // Шаг 10a: ORDER_FOOD — Лавка, тот же путь. SHOP_QUOTE, SHOP_PLACES, SHOP_CHECKOUT и SHOP_STATUS — инлайновые.
+  "SAMOKAT_REQUEST_ORDER",
   "ORDER_FOOD",
   // Шаг 10c: MARKET_PURCHASE — Маркет, тот же путь и те же SHOP_QUOTE/SHOP_STATUS.
   "MARKET_PURCHASE",
@@ -172,6 +173,8 @@ export const ALWAYS_APPROVE_ACTIONS: Set<ActionType> = new Set<ActionType>([
  * of their `permissions` row.
  */
 export const CALLER_RESTRICTED: Record<string, string> = {
+  SAMOKAT_PREPARE: "orchestrator", SAMOKAT_REQUEST_ORDER: "orchestrator",
+  SAMOKAT_STATUS: "orchestrator", SAMOKAT_READ: "orchestrator", SAMOKAT_CART: "orchestrator",
   GRANT_PERMISSION: "perm",
   UPDATE_AGENT_PROMPT: "aieng",
   CHANGE_AGENT_STATUS: "perm",

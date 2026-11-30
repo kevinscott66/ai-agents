@@ -1,3 +1,4 @@
+import { configureSamokatNotifier, executeSignedSamokat } from "./lib/dispatch/samokat.ts";
 /**
  * Дирижёр + 11 ролей в одном процессе, с памятью.
  *
@@ -158,6 +159,8 @@ export async function buildBot(def: CharacterDef): Promise<RunningBot | null> {
     configureShop({ notify: signedNotify });
     configureDelivery({ notify: signedNotify });
     registerSignedActionExecutor(executeSignedTaxi);
+    configureSamokatNotifier(signedNotify.text);
+    registerSignedActionExecutor(executeSignedSamokat);
     registerSignedActionExecutor(executeSignedShop);
     registerSignedActionExecutor(executeSignedDelivery);
     configureNativeLead(async (userId, text, reply, history, media) => {

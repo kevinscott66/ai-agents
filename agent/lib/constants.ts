@@ -176,6 +176,7 @@ export const CONTROL_TOOL_STATUSES: ReadonlySet<string> = new Set([
  * остаются рабочими.
  */
 export const INLINE_TOOL_NAMES = new Set<string>([
+  "SAMOKAT_PREPARE", "SAMOKAT_STATUS", "SAMOKAT_READ", "SAMOKAT_CART",
   "SEARCH_WIKI",
   "READ_WIKI",
   "GET_BOT_INFO",

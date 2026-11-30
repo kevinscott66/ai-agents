@@ -513,6 +513,7 @@ export type PayloadByType = {
   CLOUDFLARE_DNS: CloudflareDnsPayload;
   ORDER_TAXI: OrderTaxiPayload;
   TAXI_CANCEL: { _userId?: string; _delegated?: boolean };
+  SAMOKAT_REQUEST_ORDER: {quote_id:string;quote_digest:string;summary:string;amount_rub:number;_userId?:string;_delegated?:boolean};
   ORDER_FOOD: OrderFoodPayload;
   MARKET_PURCHASE: MarketPurchasePayload;
   ORDER_DELIVERY: OrderDeliveryPayload;
