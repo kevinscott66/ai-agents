@@ -5,7 +5,7 @@
 After the live catalog and exact original @delabsru messages pass the existing
 week/project/source gate, `weekly-editorial.ts` gives at most24 accepted items to
 the existing inference-only Codex adapter. The copy role chooses3–6 distinct
-projects (up to2 guides and4 news items), orders them for the audience and writes a
+projects, orders them for the audience and writes a
 short factual headline and35–240 character summaries. The full accepted article
 lead remains evidence; a generic first sentence is not the only input.
 
@@ -31,6 +31,12 @@ closed before model work. Existing Sunday timing, target, pending lock, delivery
 receipts, preview/final emoji builder and Telegram-only weekly policy remain.
 Legacy weekly format2 and already queued text remain readable. A manually edited
 test example is not a delivery receipt for the scheduled Sunday slot.
+
+News/guide balance is an editorial preference, not a blocking quota. The source
+contract requires3–6 distinct projects with verified original links; it allows
+five news and one guide, all news, or another valid mix. The earlier reference
+formatter also filled remaining slots from either category. A category count
+must not reject an otherwise valid roundup before its independent factual review.
 
 The daily channel publisher is separate from the site editor. It uses the existing
 pinned Codex subscription adapter in `lib/codex-editorial.ts`; no Claude runtime or

@@ -73,9 +73,17 @@ test('unclosed formatting cannot pair across project boundaries and consume orig
 test('malformed factual verdict does not count as approval',async()=>{
  for(const review of [{supported:'true',issues:[]},{supported:true,issues:['Потерян срок']},{supported:true,issues:[],send:true}])await expect(writeWeeklyEdition(items,posts,from,to,async(_s,_p,stage)=>stage==='write'?JSON.stringify(good()):JSON.stringify(review))).rejects.toThrow();
 });
-test('repair receives actual category counts and missing headline project together',()=>{
- const pool=[...items,...[0,1,2].map(i=>({...items[0],title:'News'+i}))];const draft={headline:'Запуск нового продукта и программы для авторов',entries:pool.map((_x,id)=>({id,summary:'Открыта программа для авторов образовательных материалов.'}))};
- try{weeklyEditionFromResponse(pool,JSON.stringify(draft),from,to);throw Error('Expected rejection');}catch(error){expect((error as Error).message).toContain('1 guides and 5 news');expect((error as Error).message).toContain('Guide indices: 1');expect((error as Error).message).toContain('headline must name');}
+test('five news and one guide reach factual review rather than an invented category quota',async()=>{
+ const pool=[...items,...[0,1,2].map(i=>({...items[0],title:'News'+i}))];const draft={headline:good().headline,entries:pool.map((_x,id)=>({id,summary:'Открыта программа для авторов образовательных материалов.'}))};
+ expect(weeklyEditionFromResponse(pool,JSON.stringify(draft),from,to).items).toHaveLength(6);
+ const originals=pool.map(x=>({id:x.sourcePostId,date:x.date/1000,message:x.evidence}));const calls:string[]=[];
+ const edition=await writeWeeklyEdition(pool,originals,from,to,async(_s,_p,stage)=>{calls.push(stage);return stage==='write'?JSON.stringify(draft):pass;});expect(calls).toEqual(['write','review']);expect(edition.items.filter(x=>x.guide)).toHaveLength(1);
+ await expect(writeWeeklyEdition(pool,originals,from,to,async(_s,_p,stage)=>stage==='write'?JSON.stringify(draft):JSON.stringify({supported:false,issues:['Условие программы не подтверждено']}))).rejects.toThrow('fact review rejected');
+});
+test('the original three-to-six project contract supports all-news and all-guide weeks',()=>{
+ const pool=items.map(x=>({...x,guide:false}));expect(weeklyEditionFromResponse(pool,JSON.stringify(good()),from,to).items).toHaveLength(3);
+ expect(weeklyEditionFromResponse(pool.map(x=>({...x,guide:true})),JSON.stringify(good()),from,to).items).toHaveLength(3);
+ expect(()=>weeklyEditionFromResponse(items,JSON.stringify({...good(),headline:'Запуск нового продукта и программы для авторов'}),from,to)).toThrow('headline must name');
 });
 test('weekly inference drop-in supplies existing auth and writable model lock under the strict sandbox',()=>{
  const conf=readFileSync(new URL('../../deploy/systemd/delabs-weekly-draft.service.d/90-codex-inference.conf',import.meta.url),'utf8');
