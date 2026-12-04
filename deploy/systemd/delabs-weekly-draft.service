@@ -1,0 +1,58 @@
+# delabs-weekly-draft.service
+# Черновик поста «Итоги недели» (T-741). Собирает то, что за неделю уже вышло
+# на delabs.space (дайджесты + активности), шлёт ПРЕВЬЮ в Saved Messages
+# юзербота и кладёт pending с kind:"weekly" в ту же очередь
+# /opt/web3-puls/drafts/pending.json, что и дневной дайджест.
+#
+# Сам в канал не постит: публикует, как и дайджест, approve-poll — он вызывается
+# ExecStartPost'ом ниже. С 23.09.2026 при DELABS_AUTO_PUBLISH=1 апрув владельца
+# для этого не нужен (см. комментарий у ExecStart); без флага поведение прежнее —
+# ждать реакции ✅ или ответа «+». Своего механизма подтверждения тут нет
+# намеренно: два механизма на один канал означали бы, что один владелец не смотрит.
+#
+# Слот очереди один. Если дневной черновик ещё ждёт апрува, недельный прогон
+# выходит с кодом 0, ничего не тронув: перезапись потеряла бы и апрув (его ищут
+# по previewMsgId), и оплаченный ресёрч. Тогда недельный пост просто не выйдет
+# на этой неделе — это осознанный размен в пользу дневного.
+#
+# Current public /api/catalog only; no model invocation or extra provider.
+# Prepare Sunday19:30MSK, deliver through the shared publisher at20:00MSK.
+[Unit]
+Description=DeLabs weekly recap draft (preview to Saved Messages)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=agent-team
+Group=agent-team
+WorkingDirectory=/opt/agent-team
+EnvironmentFile=/opt/agent-team/.env
+# Auto mode respects owner veto and the pending publication window.
+ExecStart=/usr/local/bin/bun /opt/agent-team/tools/weekly-draft.ts
+ExecStartPost=/usr/local/bin/bun /opt/agent-team/tools/approve-poll.ts
+# Includes catalog, preview and publication preparation.
+TimeoutStartSec=1200
+NoNewPrivileges=true
+UMask=0077
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+ProcSubset=pid
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictNamespaces=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+SystemCallArchitectures=native
+ReadWritePaths=/opt/web3-puls/drafts
+
+[Install]
+WantedBy=multi-user.target
