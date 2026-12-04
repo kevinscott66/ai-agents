@@ -1,5 +1,37 @@
 # Telegram publishing
 
+## Weekly editorial pass — 4 December 2026
+
+After the live catalog and exact original @delabsru messages pass the existing
+week/project/source gate, `weekly-editorial.ts` gives at most24 accepted items to
+the existing inference-only Codex adapter. The copy role chooses3–6 distinct
+projects (up to2 guides and4 news items), orders them for the audience and writes a
+short factual headline and35–240 character summaries. The full accepted article
+lead remains evidence; a generic first sentence is not the only input.
+
+The model returns numeric input indices and plain copy. Code owns project labels,
+URLs, week dates, footer and custom emoji. Schema, copy residue, numbers, duplicate
+projects, format and caption limits are checked before a separate QA-role call
+checks every claim against the accepted article evidence and original messages.
+Only an explicit supported verdict with no findings admits the rewrite. One
+repair may use the complete rejected draft; persistent failure produces no queue
+entry or unreviewed fallback. Both calls have no tools through the existing
+Codex inference adapter; no new API keys, browsing, provider fallback or permissions.
+The weekly service previously needed no inference configuration. Install
+the root `deploy/systemd/delabs-weekly-draft.service.d/90-codex-inference.conf`
+as its matching service drop-in alongside the writer:
+it references the same existing binary/auth directories as daily/site editorial
+services, without copying credentials or changing ownership/access. The existing
+auth directory and research-lock file are explicit writable sandbox paths, and
+the weekly process joins the same model lock with a60-second wait. The base unit's
+20-minute timeout and other protections remain.
+
+The same accepted headline supplies caption and branded cover. Source clients are
+closed before model work. Existing Sunday timing, target, pending lock, delivery
+receipts, preview/final emoji builder and Telegram-only weekly policy remain.
+Legacy weekly format2 and already queued text remain readable. A manually edited
+test example is not a delivery receipt for the scheduled Sunday slot.
+
 The daily channel publisher is separate from the site editor. It uses the existing
 pinned Codex subscription adapter in `lib/codex-editorial.ts`; no Claude runtime or
 additional provider key is needed. Site ingestion is not implied by a Telegram post.

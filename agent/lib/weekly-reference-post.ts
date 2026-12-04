@@ -3,7 +3,7 @@ import{plainInline,ruDateRange}from'./delabs-text.ts';
 import{CHANNEL_FOOTER}from'./channel-footer.ts';
 import{plainTelegramLength}from'./telegram-format.ts';
 export const WEEKLY_POST_VERSION=2;
-export interface WeeklyItem {title:string;summary:string;url:string;guide:boolean;date:number;sourcePostId:number;}
+export interface WeeklyItem {title:string;summary:string;url:string;guide:boolean;date:number;sourcePostId:number;evidence?:string;}
 export interface WeeklySourcePost {id:number;date:number;message?:string;}
 const words=(s:string)=>s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim().replace(/\s+/g,' ');
 /** Never invent a message ID from a project, article slug or selected week. */
@@ -25,7 +25,7 @@ export function weeklyCatalogItems(raw:unknown,base:string,from:Date,to:Date,now
   const sentences=typeof r.summary==='string'?r.summary.split(/(?<=[.!?])\s/).map((s:string)=>s.trim()).filter(Boolean):[];
   // A factual guide title is more useful than a generic platform introduction.
   const summary=r.kind==='activity'&&/[—-].*(?:платформ|проект|инструмент|сервис)/iu.test(sentences[0]??'')?r.title:sentences[0]??'';
-  items.push({title:r.project,summary:summary.length<=260?summary:'',url:'https://t.me/delabsru/'+sourcePostId,guide:r.kind==='activity',date,sourcePostId});
+  items.push({title:r.project,summary:summary.length<=260?summary:'',url:'https://t.me/delabsru/'+sourcePostId,guide:r.kind==='activity',date,sourcePostId,evidence:[r.title,typeof r.summary==='string'?r.summary:''].join('\n').slice(0,2400)});
  }
  return items.sort((a,b)=>b.date-a.date);
 }
