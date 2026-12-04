@@ -1,6 +1,7 @@
 /** Publication quality, not AI authorship detection. See docs/product/editorial-style.md. */
 import {hasReaderEditorialResidue} from './reader-copy.mjs';
 import {HUMANIZER_POLICY} from './humanizer-policy.ts';
+export const READER_DISCOVERY_STYLE = 'Сильное событие первым. Ключевые слова по смыслу. Без обещаний прибыли и охватов.';
 export const EDITORIAL_STYLE_GUIDE = [
   'В заголовке одна главная мысль: событие и существенная деталь. Условия и ограничения укажи в лиде; внутренний ход проверки, задания редактору и состояние инструментов не публикуй. Дату анонса отличай от срока события: «запуск назначен на 9 ноября», если сегодня 8-е.',
   'Каждый абзац добавляет проверяемый факт.',
@@ -12,7 +13,7 @@ export const EDITORIAL_STYLE_GUIDE = [
   'Удаляй обращения к заказчику, остатки промпта, незаполненные шаблоны и внутренние метки цитирования.',
   'Не маскируй шаблон ошибками и синонимами. Сохраняй названия, суммы, даты и ограничения.',
   'Не запрещай обычные слова, тире или цитаты сами по себе. Фирменные эмодзи и короткие жирные акценты допустимы; не выделяй весь абзац.',
-].join(' ')+'\n'+HUMANIZER_POLICY;
+].join(' ')+'\n'+READER_DISCOVERY_STYLE+'\n'+HUMANIZER_POLICY;
 
 export interface EditorialCopy { title?: string; summary?: string; body?: string; intro?: string; whatIs?: string; steps?: string[]; }
 export interface StyleFinding {

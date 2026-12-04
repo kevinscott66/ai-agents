@@ -47,7 +47,9 @@ import { weekStart, tzDayStart, ruDateRange, ITEM_EMOJI, oneLine } from "../lib/
 import { plainTelegramLength } from "../lib/telegram-format.ts";
 import { delabsSiteBase } from "../lib/delabs-env.ts";
 import { TELEGRAM_CAPTION_LIMIT } from "../lib/telegram-actions.ts";
-import {weeklyCatalogItems,referenceWeeklyCaption,verifiedWeeklyItems,readWeeklySourcePosts,WEEKLY_POST_VERSION} from '../lib/weekly-reference-post.ts';
+import {weeklyCatalogItems,verifiedWeeklyItems,readWeeklySourcePosts,WEEKLY_POST_VERSION,type WeeklySourcePost} from '../lib/weekly-reference-post.ts';
+import{writeWeeklyEdition}from'../lib/weekly-editorial.ts';
+import{callCodex}from'../lib/codex-runtime.ts';
 import {delabsChannelId,DELABS_PUBLISH_TARGETS}from'../lib/delabs-env.ts';
 import{publicationWindow,publicationTiming,alreadyDelivered,isMoscowSunday}from'../lib/channel-publication-window.ts';
 import {ensureChannelFooter} from '../lib/channel-footer.ts';
@@ -381,16 +383,26 @@ async function main(): Promise<void> {
   }
   const weekEnd = new Date(to.getTime() - DAY_MS);
   let text:string;
+  let coverTitle:string;
   try {
     const response=await fetch(`${SITE_BASE}/api/catalog`,{signal:AbortSignal.timeout(10000)});
     if(!response.ok)throw Error('Weekly catalog HTTP '+response.status);
     const items=weeklyCatalogItems(await response.json(),SITE_BASE,from,to);
     const sourceClient=buildClient();
+    let posts:WeeklySourcePost[];
     try{
       await sourceClient.connect();
-      const posts=await readWeeklySourcePosts({resolveUsername:username=>sourceClient.invoke(new Api.contacts.ResolveUsername({username})),getMessages:(peer,args)=>sourceClient.getMessages(peer,args)},items,DELABS_PUBLISH_TARGETS.main);
-      text=referenceWeeklyCaption(verifiedWeeklyItems(items,posts,from,to),from,to);
+      posts=await readWeeklySourcePosts({resolveUsername:username=>sourceClient.invoke(new Api.contacts.ResolveUsername({username})),getMessages:(peer,args)=>sourceClient.getMessages(peer,args)},items,DELABS_PUBLISH_TARGETS.main);
     }finally{await sourceClient.destroy();}
+    const verified=verifiedWeeklyItems(items,posts,from,to);
+    if(verified.length<3){text='';coverTitle='Итоги недели';}
+    else{
+      const edition=await writeWeeklyEdition(verified,posts,from,to,async(system,prompt,stage)=>{
+        const result=await callCodex({model:'codex',max_tokens:4000,system,messages:[{role:'user',content:prompt}],tool_choice:{type:'none'}},undefined,stage==='write'?'copy':'qa');
+        return result.content.filter(x=>x.type==='text').map(x=>x.text).join('\n');
+      });
+      text=edition.text;coverTitle=edition.headline;
+    }
   } catch (e) {
     releaseDraftLock(DRAFT_LOCK_PATH, lock);
     fail(`[weekly-draft] проверка исходных публикаций не завершена: ${(e as Error).message}`, 1);
@@ -410,8 +422,8 @@ async function main(): Promise<void> {
   let banner: Buffer;
   try {
     banner = await renderBannerPng({
-      title: "Итоги недели",
-      subtitle: "Что было за неделю",
+      title: coverTitle,
+      subtitle: "Итоги недели",
       date: ruDateRange(from, weekEnd),
       tag: "AI × Web3",
     });

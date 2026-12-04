@@ -10,6 +10,18 @@ Model JSON extraction is shared by the site and daily tools in `lib/model-json.t
 this only decodes text. Schema, copy quality, source and freshness checks remain
 separate. The site's former `extractJson` API is retained for existing callers.
 
+## Reader interest and discovery
+
+`READER_DISCOVERY_STYLE` is part of the shared writer guide: lead with a concrete,
+supported event; rank by novelty, consequences and useful action, then include
+project names and relevant search terms in readable prose. No keyword clouds,
+fabricated urgency, promised rewards, invented audience metrics or claims about
+Telegram recommendation ranking. The policy does not score AI authorship.
+
+Weekly copy now receives this guide through `weekly-editorial.ts`; daily/site/guide
+writers keep their existing format and factual gates. See `channel-publishing.md`
+for the separate weekly generation/review boundary.
+
 ## Внутренняя проверка и читательский текст
 
 В заголовке, лиде, статье, описании проекта и шагах не должно быть заданий редактору

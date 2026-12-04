@@ -15,7 +15,8 @@
 # по previewMsgId), и оплаченный ресёрч. Тогда недельный пост просто не выйдет
 # на этой неделе — это осознанный размен в пользу дневного.
 #
-# Current public /api/catalog only; no model invocation or extra provider.
+# Current public /api/catalog and verified original Telegram messages.
+# Optional reviewed editorial writer requires the matching 90-codex-inference.conf drop-in.
 # Prepare Sunday19:30MSK, deliver through the shared publisher at20:00MSK.
 [Unit]
 Description=DeLabs weekly recap draft (preview to Saved Messages)
