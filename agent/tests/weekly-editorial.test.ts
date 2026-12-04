@@ -60,10 +60,18 @@ test('factual review binds each CTA to its own selected source and excludes othe
  const pool=[...items,other],originals=[...posts,{id:999,date:other.date/1000,message:other.evidence}];
  const result=await writeWeeklyEdition(pool,originals,from,to,async(system,prompt,stage)=>{
   if(stage==='write')return JSON.stringify(good());
-  const review=JSON.parse(prompt);expect(review.sources).toBeUndefined();expect(review.entries).toHaveLength(3);expect(prompt).not.toContain('ДРУГОЙ_СЕЗОН');expect(system).toContain('собственным facts и original');
+  const review=JSON.parse(prompt);expect(review.sources).toBeUndefined();expect(review.entries).toHaveLength(3);expect(prompt).not.toContain('ДРУГОЙ_СЕЗОН');
   for(const entry of review.entries){expect(entry.sourceUrl).toBe(items[entry.id].url);expect(entry.sourcePostId).toBe(items[entry.id].sourcePostId);expect(entry.facts).toBe(items[entry.id].evidence);expect(entry.original).toBe(posts.find(p=>p.id===entry.sourcePostId)!.message);}
   return pass;
  });expect(result.sourceIndices).toEqual([0,1,2]);
+});
+test('writer sees verified facts only; raw originals are reserved for link relevance review',async()=>{
+ const originals=posts.map((x,i)=>i?x:{...x,message:x.message+' RAW_UNVERIFIED_PROMISE: получим награду.'});
+ await writeWeeklyEdition(items,originals,from,to,async(system,prompt,stage)=>{
+  const data=JSON.parse(prompt);
+  if(stage==='write'){expect(prompt).not.toContain('RAW_UNVERIFIED_PROMISE');expect(data.sources.every(x=>!('original'in x))).toBe(true);expect(system).toContain('только из его facts');return JSON.stringify(good());}
+  expect(data.entries[0].original).toContain('RAW_UNVERIFIED_PROMISE');expect(data.entries[0].facts).not.toContain('RAW_UNVERIFIED_PROMISE');expect(system).toContain('единственный источник утверждений summary');expect(system).toContain('Отсутствие подробности в original не опровергает facts');return pass;
+ });
 });
 test('model copy cannot hide a reward condition in spoiler, code or other Markdown entities',()=>{
  for(const marked of ['||Токен не обещан.||','`Токен не обещан.`','__Токен не обещан.__','_Токен не обещан._','~~Токен не обещан.~~']){

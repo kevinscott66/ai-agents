@@ -17,6 +17,11 @@ The review receives only selected entries, each bound to its exact catalog index
 original source URL/message ID, accepted facts and original message. Unselected
 posts, including another campaign of the same project, cannot supply evidence for
 a different CTA.
+The writer receives accepted article facts, not raw Telegram text. Historical
+originals are supplied only to the reviewer to check event/campaign relevance of
+the bound CTA. A detail absent from an abbreviated original is not a factual
+contradiction; unverified claims in that original cannot replace accepted facts.
+The verdict checks the proposed headline/summary, not every unused evidence field.
 Only an explicit supported verdict with no findings admits the rewrite. One
 repair may use the complete rejected draft; persistent failure produces no queue
 entry or unreviewed fallback. Both calls have no tools through the existing
