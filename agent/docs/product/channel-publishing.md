@@ -13,6 +13,10 @@ The model returns numeric input indices and plain copy. Code owns project labels
 URLs, week dates, footer and custom emoji. Schema, copy residue, numbers, duplicate
 projects, format and caption limits are checked before a separate QA-role call
 checks every claim against the accepted article evidence and original messages.
+The review receives only selected entries, each bound to its exact catalog index,
+original source URL/message ID, accepted facts and original message. Unselected
+posts, including another campaign of the same project, cannot supply evidence for
+a different CTA.
 Only an explicit supported verdict with no findings admits the rewrite. One
 repair may use the complete rejected draft; persistent failure produces no queue
 entry or unreviewed fallback. Both calls have no tools through the existing

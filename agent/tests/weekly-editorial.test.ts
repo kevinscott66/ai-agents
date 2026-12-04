@@ -55,6 +55,16 @@ test('source absence and inference failure cannot produce an edition',async()=>{
  let calls=0;await expect(writeWeeklyEdition(items,[],from,to,async()=>{calls++;return'';})).rejects.toThrow('Missing weekly source');expect(calls).toBe(0);
  await expect(writeWeeklyEdition(items,posts,from,to,async()=>{throw Error('Codex unavailable');})).rejects.toThrow('Codex unavailable');
 });
+test('factual review binds each CTA to its own selected source and excludes other campaigns',async()=>{
+ const other={...items[1],sourcePostId:999,url:'https://t.me/delabsru/999',evidence:'ДРУГОЙ_СЕЗОН: другая программа Kenomic и её награда.'};
+ const pool=[...items,other],originals=[...posts,{id:999,date:other.date/1000,message:other.evidence}];
+ const result=await writeWeeklyEdition(pool,originals,from,to,async(system,prompt,stage)=>{
+  if(stage==='write')return JSON.stringify(good());
+  const review=JSON.parse(prompt);expect(review.sources).toBeUndefined();expect(review.entries).toHaveLength(3);expect(prompt).not.toContain('ДРУГОЙ_СЕЗОН');expect(system).toContain('собственным facts и original');
+  for(const entry of review.entries){expect(entry.sourceUrl).toBe(items[entry.id].url);expect(entry.sourcePostId).toBe(items[entry.id].sourcePostId);expect(entry.facts).toBe(items[entry.id].evidence);expect(entry.original).toBe(posts.find(p=>p.id===entry.sourcePostId)!.message);}
+  return pass;
+ });expect(result.sourceIndices).toEqual([0,1,2]);
+});
 test('model copy cannot hide a reward condition in spoiler, code or other Markdown entities',()=>{
  for(const marked of ['||Токен не обещан.||','`Токен не обещан.`','__Токен не обещан.__','_Токен не обещан._','~~Токен не обещан.~~']){
   const draft=good();draft.entries[1].summary='В тестнете начисляют поинты за работу с Keni. '+marked;
