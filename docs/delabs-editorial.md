@@ -363,3 +363,62 @@ writer attempt. The ordinary pre-authoring audit may add one narrowed-set rechec
 source-table rechecks remain separately bounded. No source requirement or
 publication count is waived, and no existing failed proof file is manually seeded
 into the production cache.
+
+## Source-first daily preparation
+
+Normal daily preparation uses `daily-source-first.ts`; the old article-first
+`researchArticles` export remains for compatibility and isolated legacy tests.
+Discovery returns at most two short event/source proposals, never full prose.
+The existing two-batch and final three-to-four-project boundaries remain.
+
+The controller captures bounded source records through the existing restricted
+transport. Platform records take precedence over a duplicate page representation.
+A runtime-branded, immutable `SourceCapture` keeps the original primary URL,
+retrieval time, complete supplied records and bounded overlapping passages.
+The collector selects passage IDs instead of retyping quotations or supplying
+new source URLs/hashes. Code resolves them to literal text and source identities;
+unknown, duplicate or wrong-source references fail closed. JSON cannot restore
+capture trust. This does not establish authorship or semantic entailment by itself.
+
+Before the first article, an independent model context checks every fact/source
+cell and essential condition. It examines the same controller-captured snapshot,
+with the original primary/subset binding and a twenty-minute maximum age. This
+is independent reasoning on one actual capture, not a claim that two separate
+network reads produced identical bytes. No changed snapshot is silently rebound.
+The existing one exact optional-fragment narrowing and fresh independent audit
+remain bounded. A partial set cannot reach the first writer.
+
+The writer receives only admitted fact IDs/text, uses the shared copy policy
+without discovery commands, and has one field-only formatting correction. A final
+full rendered-article check retrieves current sources WITHOUT the capture; a
+factual failure cannot trigger another writer. Only that successful final check
+can create the site-review receipt and immediately persist the verified article.
+Source captures/diagnostics stay private and are never article fields or delivery
+receipts. Failed collections expose reason codes and actual bounded observations
+for diagnosis; insufficient sources do not become an empty successful result.
+
+Current extraction bounds remain; JS-only, unavailable or insufficient primary
+text can still be refused. There is no unrestricted browser fallback, project
+exception or policy exemption for dynamic pages. Source availability and actual
+three-to-four-project production still require real acceptance evidence.
+
+A complete collector response with invalid passage references or source-table URL
+binding may receive one full collection recheck on the same captured records.
+The response must reassess the complete fact set and original source identities;
+it cannot repair only a table, invent a reference or inherit old approval flags.
+A second invalid result stops. This shares the one-verdict-correction boundary:
+there is no subsequent source-table retry, no semantic waiver and no author
+retry after final article rejection. Coverage-incomplete collections are not
+upgraded by this structural correction.
+
+Collected sources also receive controller-owned, capture-scoped source IDs. Owner,
+event and novelty rows resolve these IDs to the exact original observed URL before
+verdict validation; canonical redirects do not grant an alias or new authority.
+Unknown IDs, copied captures and conflicting ID/URL pairs fail closed. Only actual
+records in the bound subset receive IDs, so unavailable primary text cannot be
+manufactured. Source identity remains separate from authorship and independence.
+
+The first fact collector has its own research role, rather than the legacy
+already-written-article checker role. Discovery wording is an untrusted hint: a
+narrower supported angle of the same event may exclude an unconfirmed optional
+modifier. Essential access/payment/reward conditions and risks remain mandatory.

@@ -3,7 +3,9 @@ import{mkdtempSync,readFileSync,writeFileSync,existsSync,symlinkSync,rmSync,read
 import{join}from'node:path';import{tmpdir}from'node:os';
 import{cacheableCandidate,loadCandidates,saveCandidates,CANDIDATE_POLICY}from'../lib/daily-candidate-cache.ts';
 import{checkedSiteArticle}from'../lib/channel-site-publication.ts';
-import{researchDailyEdition}from'../tools/daily-draft.ts';
+import{researchDailyEdition as actualEdition,researchArticles}from'../tools/daily-draft.ts';
+// Cache tests inject the already-covered article researcher; source-first admission has its own integration tests.
+const researchDailyEdition:typeof actualEdition=deps=>actualEdition({...deps,batch:(excluded,hooks)=>researchArticles(excluded,{now:hooks.now,ask:deps?.ask,verify:deps?.verify,candidateCount:2,onVerified:hooks.onVerified})});
 import{EditorialCodexError}from'../lib/editorial-codex-events.ts';
 const now=Date.parse('2026-12-05T07:00:00Z');
 const passed=()=>({opened:2,at:new Date(now).toISOString(),problems:[]});
@@ -80,7 +82,7 @@ test('cached copy uses the same full reader gate as fresh copy, even with a vali
  }finally{rmSync(dir,{recursive:true,force:true});}
 });
 
-test('normal research splits discovery into two two-story batches; no selection or publication below three',async()=>{
+test('controller combines two injected two-story batches; no selection or publication below three',async()=>{
  const{dir,path}=fixture();try{
   const a=[article(),article('Beta'),article('Gamma')];const omega={...article('Gamma'),title:article('Gamma').title.replace('Gamma','Omega'),summary:article('Gamma').summary.replace('Gamma','Omega'),items:article('Gamma').items.map(s=>({...s,url:s.url.replaceAll('gamma','omega')}))};a.push(omega);
   let batches=0,reviews=0;

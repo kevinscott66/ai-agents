@@ -12,7 +12,7 @@ const normalizeQuote=(s:string)=>s.normalize('NFKC').replace(/\s+/gu,' ').trim()
 const normalizeOwner=(s:string)=>s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
 const sha=(x:unknown)=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
 const keys=(v:unknown,expected:string[])=>!!v&&typeof v==='object'&&!Array.isArray(v)&&JSON.stringify(Object.keys(v).sort())===JSON.stringify([...expected].sort());
-export const repairSubjectHash=(c:Checkable)=>sha({title:c.title,date:c.date,summary:c.summary,body:c.body,items:c.items,eventWindow:c.eventWindow,verificationProfile:c.verificationProfile??'news',requireEvent:c.requireEvent,requireIndependentSources:c.requireIndependentSources,priorPublications:c.priorPublications,requiredRepairFacts:c.requiredRepairFacts,positiveFactsForAudit:c.positiveFactsForAudit});
+export const repairSubjectHash=(c:Checkable)=>sha({title:c.title,date:c.date,summary:c.summary,body:c.body,items:c.items,eventWindow:c.eventWindow,verificationProfile:c.verificationProfile??'news',requireEvent:c.requireEvent,requireIndependentSources:c.requireIndependentSources,priorPublications:c.priorPublications,requiredRepairFacts:c.requiredRepairFacts,positiveFactsForAudit:c.positiveFactsForAudit,collectFactsFirst:c.collectFactsFirst});
 const day=(v:unknown):v is string=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v;
 const factId=(f:Omit<RepairFact,'id'>)=>'fact-'+sha(f).slice(0,24);
 const seal=(e:Omit<RepairEvidence,'repairKey'>)=>sha(e);

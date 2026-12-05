@@ -23,6 +23,8 @@ import {AUTONOMOUS_DIGEST_VERSION,DAILY_EDITORIAL_POLICY,NoFreshDailyArticlesErr
 import { EDITORIAL_STYLE_GUIDE, editorialStyleFindings } from '../lib/editorial-style.ts';
 import {factCheck, blocking, verdictLine, type Checkable, type FactVerdict} from '../lib/fact-check.ts';
 import{dailyAdmissionErrors}from'../lib/daily-admission.ts';
+import{researchSourceFirstArticles}from'../lib/daily-source-first.ts';
+import type{SourceCapture}from'../lib/daily-source-capture.ts';
 import {isEditorialMeta} from '../lib/site-editorial-state.ts';
 import {cleanEditorialSources} from '../lib/editorial-sources.ts';
 import{evidenceMatches,repairWriterInput,repairedArticle,repairEntries,applyRepairFormatPatch,type RepairEvidence}from'../lib/daily-repair-evidence.ts';
@@ -366,12 +368,12 @@ export function researchPrompt(exclude: string[], now = Date.now(), candidateCou
 /** The writer cannot publish or access Telegram; every candidate gets a fresh verifier call.
  * Reuse the existing DNS-pinned, size/redirect/deadline-bounded source transport.
  * Never pass model-supplied URLs to an unrestricted server fetch. */
-export async function verifyDailyArticle(article:Checkable):Promise<FactVerdict> {
+export async function verifyDailyArticle(article:Checkable,capture?:SourceCapture):Promise<FactVerdict> {
   for (const item of article.items??[]) {
     const reason=await blockedFetchReasonAsync(item.url);
     if (reason) throw new Error('Source URL rejected by public-address policy');
   }
-  return factCheck(article);
+  return factCheck(article,{capture});
 }
 
 /** Preserve the rejected claim and its source: a flattened/truncated issue list loses repair instructions. */
@@ -494,7 +496,7 @@ export async function researchArticles(published: string[], deps: {
   return fresh;
 }
 
-export async function researchDailyEdition(deps:{history?:string[];cachePath?:string;ask?:typeof editorialResearch;verify?:(article:Checkable)=>Promise<FactVerdict>;now?:number}={}): Promise<DraftArticle[]> {
+export async function researchDailyEdition(deps:{history?:string[];cachePath?:string;ask?:typeof editorialResearch;verify?:(article:Checkable,capture?:SourceCapture)=>Promise<FactVerdict>;now?:number;batch?:(excluded:string[],hooks:{now:number;onVerified:(a:DraftArticle)=>void;onProposed:(titles:string[])=>void})=>Promise<DraftArticle[]>}={}): Promise<DraftArticle[]> {
   const clock=deps.now===undefined?Date.now:()=>deps.now!,now=clock(),cachePath=deps.cachePath??CANDIDATES_PATH,ask=deps.ask??editorialResearch,verify=deps.verify??verifyDailyArticle;
   const history=deps.history??[...(await recentPublishedTitles()),...(await recentChannelTitles()),...recentProposedTitles()];
   let retained=loadCandidates(cachePath,now).filter(a=>!isDuplicate(a.title,history));
@@ -511,10 +513,7 @@ export async function researchDailyEdition(deps:{history?:string[];cachePath?:st
   const preserve=(a:DraftArticle)=>{retained=[a,...retained.filter(x=>x.title!==a.title)];saveCandidates(cachePath,retained,clock());};
   return researchAutonomousEdition(history,{
     duplicate:isDuplicate,initial,
-    batch:excluded=>researchArticles([...excluded,...attempted],{now,verify,candidateCount:DAILY_SEARCH_BATCH_SIZE,onVerified:preserve,ask:async(system,prompt,options)=>{
-      const raw=await ask(system+'\n'+DAILY_EDITORIAL_POLICY,prompt,options);
-      attempted.push(...articlesFromResponse(raw).map(a=>a.title));return raw;
-    }}),
+    batch:excluded=>deps.batch?deps.batch([...excluded,...attempted],{now,onVerified:preserve,onProposed:titles=>attempted.push(...titles)}):researchSourceFirstArticles([...excluded,...attempted],{now,verify,ask,duplicate:isDuplicate,onVerified:preserve,onProposed:titles=>attempted.push(...titles)}),
     review:(pool,feedback)=>ask('Ты редактор DeLabs. '+DAILY_EDITORIAL_POLICY,
       'Выбери 3–4 разных проекта из уже независимо проверенных материалов. Не меняй тексты и не добавляй факты. '+
       'Разные продукты/написания одной компании — один проект. Сначала самый сильный повод для криптоаудитории. '+
