@@ -79,3 +79,17 @@ test('cached copy uses the same full reader gate as fresh copy, even with a vali
   writeFileSync(path,JSON.stringify({version:1,policy:CANDIDATE_POLICY,candidates:[a]}));expect(loadCandidates(path,now)).toEqual([]);
  }finally{rmSync(dir,{recursive:true,force:true});}
 });
+
+test('normal research splits discovery into two two-story batches; no selection or publication below three',async()=>{
+ const{dir,path}=fixture();try{
+  const a=[article(),article('Beta'),article('Gamma')];const omega={...article('Gamma'),title:article('Gamma').title.replace('Gamma','Omega'),summary:article('Gamma').summary.replace('Gamma','Omega'),items:article('Gamma').items.map(s=>({...s,url:s.url.replaceAll('gamma','omega')}))};a.push(omega);
+  let batches=0,reviews=0;
+  const result=await researchDailyEdition({now,history:[],cachePath:path,verify:async()=>passed(),ask:async(_s,p)=>{
+   if(p.startsWith('Выбери')){reviews++;expect(batches).toBe(2);return JSON.stringify({selections:a.map((x,i)=>({title:x.title,project:['Alpha','Beta','Gamma','Omega'][i],projectKey:['alpha','beta','gamma','omega'][i]}))});}
+   expect(p).toContain('Собери две мини-статьи');expect(p).toContain('Останови поиск после двух');batches++;
+   if(batches===2){expect(p).toContain(a[0].title);expect(loadCandidates(path,now)).toHaveLength(2);}
+   return JSON.stringify({articles:a.slice((batches-1)*2,batches*2)});
+  }});
+  expect(batches).toBe(2);expect(reviews).toBe(1);expect(result).toHaveLength(4);expect(loadCandidates(path,now)).toHaveLength(4);expect(existsSync(join(dir,'pending.json'))).toBe(false);
+ }finally{rmSync(dir,{recursive:true,force:true});}
+});

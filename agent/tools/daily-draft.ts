@@ -315,7 +315,8 @@ const RESEARCH_SYSTEM = [
   "Не добавляй прогнозы сроков, будущих продуктов или влияния на рынок от себя. Контекст должен опираться на источник, а не заполнять объём правдоподобными выводами.",
 ].join(" ");
 
-export function researchPrompt(exclude: string[], now = Date.now()): string {
+export const DAILY_SEARCH_BATCH_SIZE=2;
+export function researchPrompt(exclude: string[], now = Date.now(), candidateCount:2|4=4): string {
   const today = new Date(now).toISOString().slice(0, 10);
   const excludeBlock = exclude.length
     ? [
@@ -331,7 +332,7 @@ export function researchPrompt(exclude: string[], now = Date.now()): string {
     "СТРОГО за последние ~24-48 часов (запуски, листинги, airdrop, регуляторика, крупные апдейты протоколов, модели ИИ).",
     "Бери только события с подтверждённой сегодняшней или вчерашней датой UTC. Не бери старые новости недельной/месячной давности, даже если они кажутся важными.",
     ...excludeBlock,
-    "Собери четыре мини-статьи-кандидата: в готовый выпуск попадут 3–4 прошедших проверку проекта. Объём — как у выпусков на delabs.space, а не как у заметки:",
+    `Собери ${candidateCount===2?"две":"четыре"} мини-статьи-кандидата. Это одна часть пула: готовый выпуск из3–4проектов код соберёт из двух небольших партий и ранее проверенных кандидатов. В этом вызове не ищи дополнительные проекты. Объём — как у выпусков на delabs.space:`,
     "- title: конкретный русский заголовок 70-130 знаков — что произошло и чем это важно",
     "  (без точки в конце, без ИИ-клише),",
     "  Одна главная мысль, естественный русский язык и разные конструкции; тире или двоеточие не обязательны. Не начинай каждый пункт одинаково.",
@@ -353,7 +354,7 @@ export function researchPrompt(exclude: string[], now = Date.now()): string {
     "начни с 2-3 широких поисков сразу по нескольким темам, а WebFetch трать",
     "только там, где выдача поиска не даёт цифр или деталей. Ссылки из",
     "результатов поиска — лишь подсказки: открой минимум два независимых первичных подтверждения каждого существенного факта.",
-    "Лучше 3 статьи с готовым JSON, чем 4 недособранных и оборванный ход.",
+    candidateCount===2?"Останови поиск после двух подходящих проектов и верни готовый JSON. Если подтверждён только один, верни его: остальной пул собирает код.":"Лучше 3 статьи с готовым JSON, чем 4 недособранных и оборванный ход.",
     "Проверь длины до ответа с запасом: title85–110, summary220–280 видимых знаков (без **), body750–950 знаков в2–3абзацах. Это ориентиры внутри обязательных границ70–130/180–340/600–1200, не повод добавлять воду или новые неподтверждённые факты.",
     "Если подтверждено меньше событий, верни меньше статей. Не добирай число слухами, старой новостью или отчётом о невозможности проверки.",
     "",
@@ -383,10 +384,10 @@ export function dailyFactFeedback(verdict: FactVerdict): string {
 }
 
 export async function researchArticles(published: string[], deps: {
-  ask?: typeof editorialResearch; verify?: (article: Checkable) => Promise<FactVerdict>; now?: number; onVerified?:(article:DraftArticle)=>void|Promise<void>;
+  ask?: typeof editorialResearch; verify?: (article: Checkable) => Promise<FactVerdict>; now?: number; candidateCount?:2|4; onVerified?:(article:DraftArticle)=>void|Promise<void>;
 } = {}): Promise<DraftArticle[]> {
   const now = deps.now ?? Date.now();
-  const result = await (deps.ask ?? editorialResearch)(RESEARCH_SYSTEM, researchPrompt(published, now));
+  const result = await (deps.ask ?? editorialResearch)(RESEARCH_SYSTEM, researchPrompt(published, now,deps.candidateCount));
   const arts = articlesFromResponse(result);
   // Пост-фильтр: выкинуть near-дубли уже опубликованного (страховка на случай,
   // если модель проигнорировала список исключений в промпте). НЕ откатываемся на
@@ -510,7 +511,7 @@ export async function researchDailyEdition(deps:{history?:string[];cachePath?:st
   const preserve=(a:DraftArticle)=>{retained=[a,...retained.filter(x=>x.title!==a.title)];saveCandidates(cachePath,retained,clock());};
   return researchAutonomousEdition(history,{
     duplicate:isDuplicate,initial,
-    batch:excluded=>researchArticles([...excluded,...attempted],{now,verify,onVerified:preserve,ask:async(system,prompt,options)=>{
+    batch:excluded=>researchArticles([...excluded,...attempted],{now,verify,candidateCount:DAILY_SEARCH_BATCH_SIZE,onVerified:preserve,ask:async(system,prompt,options)=>{
       const raw=await ask(system+'\n'+DAILY_EDITORIAL_POLICY,prompt,options);
       attempted.push(...articlesFromResponse(raw).map(a=>a.title));return raw;
     }}),

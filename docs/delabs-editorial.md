@@ -322,8 +322,13 @@ The current/yesterday UTC event window and48hour cache-age bound are separate
 from the shorter website-publication receipt window. The newest checked copy of
 one primary source event replaces earlier copies. Fully rechecked3–4project
 seeds can go directly to the existing editorial selection; otherwise the same
-maximum two research batches fill the pool. Research requests four candidates as
-a reserve; the final3–4project and novelty rules are unchanged.
+maximum two research batches fill the pool. Each normal research call requests two candidates, so its independent search and
+authoring can finish inside the unchanged per-call runtime budget. The maximum
+two research batches therefore collect up to four requested candidates; final
+selection starts only at three verified stories. A partial batch persists its
+accepted articles for the next preparation. Standalone legacy research defaults
+to four; the normal daily controller explicitly chooses two. No timeout or final
+3–4project/novelty requirement is relaxed.
 
 A daily repair fact now carries one literal30–600character supporting quote per
 item URL, drawn from the bounded observations actually fetched by the controller.
