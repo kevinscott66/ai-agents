@@ -81,7 +81,7 @@ test('malformed initial and repaired responses cannot reach verification or crea
  let writes=0,checks=0;
  await expect(researchArticles([],{now,ask:async()=>++writes===1?JSON.stringify({articles:[article()]}):'{"articles":null}',
   verify:async()=>{checks++;return {...passed(),problems:[{claim:'claim',issue:'unsupported',severity:'block'}]};}})).rejects.toThrow('No fresh');
- expect(writes).toBe(2);expect(checks).toBe(1);
+ expect(writes).toBe(1);expect(checks).toBe(2);
 });
 
 test('all-rejected and zero-open-source runs never produce a draft; fewer confirmed stories are allowed',async()=>{
@@ -102,12 +102,12 @@ test('only one editorial repair per edition is allowed and revised text must pas
   writes++;
   if(writes===2){expect(prompt).not.toContain('unsupported forecast must be removed');expect(prompt).toContain('repairKey');return JSON.stringify({articles:[fixed]});}
   return JSON.stringify({articles:[article()]});
- },verify:async c=>{checks++;return c.body===fixed.body?passed():rejected;}});
- expect(writes).toBe(2);expect(checks).toBe(2);expect(result[0].body).toBe(fixed.body);
+ },verify:async c=>{checks++;return c.positiveFactsForAudit?{...passed(),positiveAuditKey:c.positiveEvidenceForAudit!.repairKey}:c.body===fixed.body?passed():rejected;}});
+ expect(writes).toBe(2);expect(checks).toBe(3);expect(result[0].body).toBe(fixed.body);
  writes=0;checks=0;
  await expect(researchArticles([],{now,ask:async()=>{writes++;return JSON.stringify({articles:[article()]});},
   verify:async()=>{checks++;return rejected;}})).rejects.toThrow('No fresh');
- expect(writes).toBe(2);expect(checks).toBe(2);
+ expect(writes).toBe(1);expect(checks).toBe(2);
 });
 
 test('repair receives positive facts instead of treating even a long list of complaints as factual authority',async()=>{
@@ -126,7 +126,7 @@ test('repair receives positive facts instead of treating even a long list of com
    {claim:'Полная стоимость участия',issue:'Не потеряй существенный риск и срок',where:'deadline',source,severity:'block'},
   ]}:passed();
  }});
- expect(asks).toBe(2);expect(checks).toBe(2);expect(result[0].body).toBe(fixed.body);
+ expect(asks).toBe(2);expect(checks).toBe(3);expect(result[0].body).toBe(fixed.body);
 });
 
 test('a repaired source keeps topic binding after the same referral normalization used for initial candidates',async()=>{
@@ -134,13 +134,13 @@ test('a repaired source keeps topic binding after the same referral normalizatio
  const result=await researchArticles([],{now,ask:async()=>{asks++;return JSON.stringify({articles:[a]});},verify:async()=>{
   checks++;return checks===1?{...passed(),problems:[{claim:'Unsupported detail',issue:'Remove this detail',severity:'block'}]}:passed();
  }});
- expect(asks).toBe(2);expect(checks).toBe(2);expect(result).toHaveLength(1);
+ expect(asks).toBe(2);expect(checks).toBe(3);expect(result).toHaveLength(1);
 });
 
 test('TZ format and factual corrections share one bounded repair and never bypass verification',async()=>{
  let asks=0,checks=0;const valid=article();
  const result=await researchArticles([],{now,ask:async()=>{asks++;return JSON.stringify({articles:[asks===1?{...valid,summary:valid.summary.replaceAll('**','')}:valid]});},verify:async()=>{checks++;return passed();}});
- expect(asks).toBe(2);expect(checks).toBe(2);expect(result).toHaveLength(1);
+ expect(asks).toBe(2);expect(checks).toBe(3);expect(result).toHaveLength(1);
 });
 
 test('stale, future, invalid and missing dates cannot become today; duplicates never reach the verifier',async()=>{
@@ -238,7 +238,7 @@ test('one batch repair fixes all malformed stories, preserving strict gates and 
   expect(prompt).toContain('акцентами');expect(prompt).toContain('70–130');
   return JSON.stringify({articles:[a,b]});
  },verify:async()=>{checks++;return passed();}});
- expect(asks).toBe(2);expect(checks).toBe(4);expect(result.map(x=>x.title)).toEqual([a.title,b.title]);
+ expect(asks).toBe(2);expect(checks).toBe(6);expect(result.map(x=>x.title)).toEqual([a.title,b.title]);
  let seen=0;
  await expect(researchArticles([],{now,ask:async()=>JSON.stringify({articles:[++seen===1?{...a,summary:'short'}:b]}),verify:async()=>passed()})).rejects.toThrow('No fresh');
 });

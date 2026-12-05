@@ -299,3 +299,62 @@ remain intact. This adds at most one writer call per research batch (maximum
 three including initial research and factual rewrite); the two-batch ceiling
 and minimum three distinct projects remain unchanged. Format-invalid intermediate
 copy does not consume an unnecessary final source check before being repaired.
+
+
+## Durable verified news candidates and atomic support
+
+The daily preparation keeps up to12unpublished verified candidates in a private,
+versioned derived cache next to the pending file. The existing main draft lock
+and shared research lock serialize normal writers. Entries have a bound copy
+hash and prior verification timestamp; they are not delivery receipts. Only
+controller-approved articles enter through the successful verification callback,
+immediately rather than after the entire edition succeeds. An incomplete edition
+or later Codex outage therefore retains earlier checked work. No partial set is
+written as pending/delivered.
+
+Every next preparation removes expired/published/changed-policy copies and
+independently rechecks the remaining articles against current source/history/date
+gates before seeding the normal selection pool. A material factual failure removes
+the copy; a zero-observation outage does not authorize use and preserves it for a
+later recheck. Corrupt derived JSON is quarantined, writes are file-synced and
+atomically renamed, and only whitelisted article/receipt fields are serialized.
+The current/yesterday UTC event window and48hour cache-age bound are separate
+from the shorter website-publication receipt window. The newest checked copy of
+one primary source event replaces earlier copies. Fully rechecked3–4project
+seeds can go directly to the existing editorial selection; otherwise the same
+maximum two research batches fill the pool. Research requests four candidates as
+a reserve; the final3–4project and novelty rules are unchanged.
+
+A daily repair fact now carries one literal30–600character supporting quote per
+item URL, drawn from the bounded observations actually fetched by the controller.
+Code verifies quote membership after NFKC/whitespace normalization and binds each
+observation's content hash and retrieval time. Default page observations remain
+two; opted-in daily fact collection/audit can fetch at most four through the same
+restricted transport and preserve the original item URL identity. Browser-only
+reads without a supplied observation cannot fabricate a quote.
+
+Facts must be atomic, keeping each material modifier, modality and loss condition
+explicit. Literal quote membership is not proof of semantic support. A separate
+independent check of the complete positive fact set therefore runs before the
+repair writer. If either source fails to support a condition, or coverage omits
+an irreversible-loss restriction, the story is rejected before authoring; a soft
+warning cannot substitute for the consequence. The audit must return a complete
+fact×source matrix bound to the exact fact IDs, bundle key and source snapshots.
+A global true verdict or an empty complaint list cannot replace missing cells.
+Changed source ownership or an unavailable original quote blocks admission.
+
+One audit may propose removing exact optional-detail fragments from a partially
+supported fact. Code permits only literal deletion of those fragments and whitespace normalization,
+never new words, numbers, URLs, source identities or dates. Required non-event
+conditions cannot be shortened. A missing event core or material condition cannot
+be relabeled optional to pass. The narrowed bundle receives new IDs/seal and a
+parent key bound to the original subject; one fresh independent matrix check must
+pass before writing. That check receives the original facts to inspect lost
+conditions and cannot propose a third revision. These judgments remain model
+assessments, not a mathematical guarantee of semantic entailment.
+
+The full final rendered-copy check still runs; its refusal cannot trigger another
+writer attempt. The ordinary pre-authoring audit may add one narrowed-set recheck;
+source-table rechecks remain separately bounded. No source requirement or
+publication count is waived, and no existing failed proof file is manually seeded
+into the production cache.

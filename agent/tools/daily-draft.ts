@@ -17,11 +17,13 @@ import {checkedSiteArticle,publishVerifiedSiteEdition} from '../lib/channel-site
 import { HOUR_MS, MINUTE_MS } from "../lib/time-constants.ts";
 import {dailyStoryErrors,dailyCopyIssues,CHANNEL_SPEC_VERSION} from '../lib/channel-daily-spec.ts';
 import { editorialResearch } from "../lib/codex-editorial.ts";
+import{loadCandidates,saveCandidates,CandidateCacheError}from'../lib/daily-candidate-cache.ts';
 import {EditorialCodexError} from '../lib/editorial-codex-events.ts';
 import {AUTONOMOUS_DIGEST_VERSION,DAILY_EDITORIAL_POLICY,NoFreshDailyArticlesError,researchAutonomousEdition,autonomousEditionText,fitAutonomousEdition} from '../lib/autonomous-digest.ts';
 import { EDITORIAL_STYLE_GUIDE, editorialStyleFindings } from '../lib/editorial-style.ts';
 import {factCheck, blocking, verdictLine, type Checkable, type FactVerdict} from '../lib/fact-check.ts';
-import {checkEntry, isEditorialMeta} from '../lib/site-editorial-state.ts';
+import{dailyAdmissionErrors}from'../lib/daily-admission.ts';
+import {isEditorialMeta} from '../lib/site-editorial-state.ts';
 import {cleanEditorialSources} from '../lib/editorial-sources.ts';
 import{evidenceMatches,repairWriterInput,repairedArticle,repairEntries,applyRepairFormatPatch,type RepairEvidence}from'../lib/daily-repair-evidence.ts';
 import {blockedFetchReason, blockedFetchReasonAsync} from '../lib/sdk-web-guard.ts';
@@ -192,6 +194,8 @@ export async function recentChannelTitles(client=buildClient()):Promise<string[]
  * судьбы черновика. Автопубликация дыру не закрывает: сайт забирает выпуски по
  * расписанию, и до следующего забора API о сегодняшнем выпуске не знает.
  */
+export const CANDIDATES_PATH=PENDING_PATH.replace(/[^/]+$/, 'verified-candidates.json');
+
 export const PROPOSED_PATH = PENDING_PATH.replace(/[^/]+$/, "proposed-titles.json");
 export const PROPOSED_MAX_AGE_MS = 14 * 24 * HOUR_MS;
 
@@ -327,7 +331,7 @@ export function researchPrompt(exclude: string[], now = Date.now()): string {
     "СТРОГО за последние ~24-48 часов (запуски, листинги, airdrop, регуляторика, крупные апдейты протоколов, модели ИИ).",
     "Бери только события с подтверждённой сегодняшней или вчерашней датой UTC. Не бери старые новости недельной/месячной давности, даже если они кажутся важными.",
     ...excludeBlock,
-    "Собери 3-4 мини-статьи. Объём — как у выпусков на delabs.space, а не как у заметки:",
+    "Собери четыре мини-статьи-кандидата: в готовый выпуск попадут 3–4 прошедших проверку проекта. Объём — как у выпусков на delabs.space, а не как у заметки:",
     "- title: конкретный русский заголовок 70-130 знаков — что произошло и чем это важно",
     "  (без точки в конце, без ИИ-клише),",
     "  Одна главная мысль, естественный русский язык и разные конструкции; тире или двоеточие не обязательны. Не начинай каждый пункт одинаково.",
@@ -379,7 +383,7 @@ export function dailyFactFeedback(verdict: FactVerdict): string {
 }
 
 export async function researchArticles(published: string[], deps: {
-  ask?: typeof editorialResearch; verify?: (article: Checkable) => Promise<FactVerdict>; now?: number;
+  ask?: typeof editorialResearch; verify?: (article: Checkable) => Promise<FactVerdict>; now?: number; onVerified?:(article:DraftArticle)=>void|Promise<void>;
 } = {}): Promise<DraftArticle[]> {
   const now = deps.now ?? Date.now();
   const result = await (deps.ask ?? editorialResearch)(RESEARCH_SYSTEM, researchPrompt(published, now));
@@ -412,12 +416,14 @@ export async function researchArticles(published: string[], deps: {
       console.warn(`[daily-draft] invalid/stale/duplicate candidate omitted: ${a.title}`);return;
     }
     try {
-      const form=[...checkEntry(a,{id:'daily',title:''}),...dailyStoryErrors(a)];
+      const form=dailyAdmissionErrors(a);
       const subject:Checkable={...a,requireEvent:true,requireIndependentSources:true,eventWindow,requestRepairEvidence:allowRepair,requiredRepairFacts,priorPublications:relatedPublications(a.title,published.map((title,i)=>({id:String(i),title})))};
       if(form.length)console.warn('[daily-draft] ТЗ: '+JSON.stringify({errors:form,lengths:{title:plainInline(a.title).trim().length,summary:plainInline(a.summary).trim().length,body:a.body.length,paragraphs:a.body.trim().split(/\n\s*\n/).length}}));
       const verdict=await(deps.verify??verifyDailyArticle)(subject);
       console.log(`[daily-draft] ${a.title}: ${verdictLine(verdict)}`);
-      if(!form.length&&verdict.opened>0&&!blocking(verdict.problems).length)fresh.push(checkedSiteArticle(a,verdict));
+      if(!form.length&&verdict.opened>0&&!blocking(verdict.problems).length){
+        const checked=checkedSiteArticle(a,verdict);await deps.onVerified?.(checked);fresh.push(checked);
+      }
       else{
         const complaints=JSON.stringify({format:form,factual:dailyFactFeedback(verdict)});
         console.warn('[daily-draft] verification/format refused: '+complaints);
@@ -425,9 +431,21 @@ export async function researchArticles(published: string[], deps: {
         if(allowRepair&&evidence&&evidenceMatches(subject,evidence))rejected.push({article:a,subject,evidence,complaints});
         else if(allowRepair)console.warn('[daily-draft] no positive bound fact set; story cannot receive a free-form repair');
       }
-    } catch (e) { if(e instanceof EditorialCodexError)throw e;console.warn(`[daily-draft] verification unavailable: ${(e as Error).message}`); }
+    } catch (e) { if(e instanceof EditorialCodexError||e instanceof CandidateCacheError)throw e;console.warn(`[daily-draft] verification unavailable: ${(e as Error).message}`); }
   };
   for(const a of candidates)await consider(a,true);
+  // A positive list from one context is not authority: assess its exact claims before authoring.
+  for(let i=rejected.length-1;i>=0;i--){
+    const x=rejected[i],parent=x.evidence;
+    const audit=(e:RepairEvidence,allowPositiveRefinement:boolean)=>(deps.verify??verifyDailyArticle)({title:e.facts.find(f=>f.event)!.text,date:e.eventDate,
+      body:e.facts.map(f=>f.text).join('\n\n'),items:e.sources,requireEvent:true,requireIndependentSources:true,eventWindow,
+      priorPublications:x.subject.priorPublications,requiredRepairFacts:e.facts.filter(f=>f.required).map(f=>f.text),positiveFactsForAudit:e.facts,positiveEvidenceForAudit:e,allowPositiveRefinement,...(e.parentKey?{positiveParentFactsForAudit:parent.facts}:{})});
+    let verdict=await audit(x.evidence,true);
+    if(verdict.refinedEvidence&&verdict.refinedEvidence.parentKey===x.evidence.repairKey&&evidenceMatches(x.subject,verdict.refinedEvidence)){
+      x.evidence=verdict.refinedEvidence;verdict=await audit(x.evidence,false);
+    }
+    if(verdict.opened<1||blocking(verdict.problems).length||verdict.positiveAuditKey!==x.evidence.repairKey){console.warn('[daily-draft] positive fact set refused before authoring: '+dailyFactFeedback(verdict));rejected.splice(i,1);}
+  }
   if(rejected.length)try {
     const response=await(deps.ask??editorialResearch)(RESEARCH_SYSTEM,
       'Пересобери материалы только по положительно проверенным facts каждого repairKey. Это единственная общая попытка исправления выпуска. '+
@@ -449,7 +467,7 @@ export async function researchArticles(published: string[], deps: {
         if(fields.length)formatRejected.push({original,entry,article,fields});
         else await consider(article,false,original.evidence.facts.filter(f=>f.required).map(f=>f.text));
       }
-      catch(error){if(error instanceof EditorialCodexError)throw error;console.warn('[daily-draft] bound repair refused: '+(error as Error).message);}
+      catch(error){if(error instanceof EditorialCodexError||error instanceof CandidateCacheError)throw error;console.warn('[daily-draft] bound repair refused: '+(error as Error).message);}
     }
     if(formatRejected.length){
       const answer=await(deps.ask??editorialResearch)(RESEARCH_SYSTEM,
@@ -467,24 +485,36 @@ export async function researchArticles(published: string[], deps: {
           const article={...repairedArticle(entry,x.original.subject,x.original.evidence),emoji:x.original.article.emoji};
           if(dailyCopyIssues(article).length){console.warn('[daily-draft] bounded format patch still invalid');continue;}
           await consider(article,false,x.original.evidence.facts.filter(f=>f.required).map(f=>f.text));
-        }catch(error){if(error instanceof EditorialCodexError)throw error;console.warn('[daily-draft] bound format patch refused: '+(error as Error).message);}
+        }catch(error){if(error instanceof EditorialCodexError||error instanceof CandidateCacheError)throw error;console.warn('[daily-draft] bound format patch refused: '+(error as Error).message);}
       }
     }
-  }catch(e){if(e instanceof EditorialCodexError)throw e;console.warn(`[daily-draft] correction unavailable: ${(e as Error).message}`);}
+  }catch(e){if(e instanceof EditorialCodexError||e instanceof CandidateCacheError)throw e;console.warn(`[daily-draft] correction unavailable: ${(e as Error).message}`);}
   if (!fresh.length) throw new NoFreshDailyArticlesError();
   return fresh;
 }
 
-async function research(): Promise<DraftArticle[]> {
-  const history=[...(await recentPublishedTitles()),...(await recentChannelTitles()),...recentProposedTitles()];
-  const attempted:string[]=[];
+export async function researchDailyEdition(deps:{history?:string[];cachePath?:string;ask?:typeof editorialResearch;verify?:(article:Checkable)=>Promise<FactVerdict>;now?:number}={}): Promise<DraftArticle[]> {
+  const clock=deps.now===undefined?Date.now:()=>deps.now!,now=clock(),cachePath=deps.cachePath??CANDIDATES_PATH,ask=deps.ask??editorialResearch,verify=deps.verify??verifyDailyArticle;
+  const history=deps.history??[...(await recentPublishedTitles()),...(await recentChannelTitles()),...recentProposedTitles()];
+  let retained=loadCandidates(cachePath,now).filter(a=>!isDuplicate(a.title,history));
+  saveCandidates(cachePath,retained,clock());
+  const initial:DraftArticle[]=[],attempted:string[]=[];
+  const eventWindow={from:new Date(now-24*HOUR_MS).toISOString().slice(0,10),to:new Date(now).toISOString().slice(0,10)};
+  // Cached receipts are consistency stamps, never permission to bypass current facts.
+  for(const a of [...retained]){
+    const verdict=await verify({...a,requireEvent:true,requireIndependentSources:true,eventWindow,priorPublications:relatedPublications(a.title,history.map((title,i)=>({id:String(i),title})))});
+    if(verdict.opened>0&&!blocking(verdict.problems).length){
+      const checked=checkedSiteArticle(a,verdict);initial.push(checked);retained=retained.map(x=>x===a?checked:x);saveCandidates(cachePath,retained,clock());
+    }else if(verdict.opened>0){retained=retained.filter(x=>x!==a);attempted.push(a.title);saveCandidates(cachePath,retained,clock());}
+  }
+  const preserve=(a:DraftArticle)=>{retained=[a,...retained.filter(x=>x.title!==a.title)];saveCandidates(cachePath,retained,clock());};
   return researchAutonomousEdition(history,{
-    duplicate:isDuplicate,
-    batch:excluded=>researchArticles([...excluded,...attempted],{ask:async(system,prompt,options)=>{
-      const raw=await editorialResearch(system+'\n'+DAILY_EDITORIAL_POLICY,prompt,options);
+    duplicate:isDuplicate,initial,
+    batch:excluded=>researchArticles([...excluded,...attempted],{now,verify,onVerified:preserve,ask:async(system,prompt,options)=>{
+      const raw=await ask(system+'\n'+DAILY_EDITORIAL_POLICY,prompt,options);
       attempted.push(...articlesFromResponse(raw).map(a=>a.title));return raw;
     }}),
-    review:(pool,feedback)=>editorialResearch('Ты редактор DeLabs. '+DAILY_EDITORIAL_POLICY,
+    review:(pool,feedback)=>ask('Ты редактор DeLabs. '+DAILY_EDITORIAL_POLICY,
       'Выбери 3–4 разных проекта из уже независимо проверенных материалов. Не меняй тексты и не добавляй факты. '+
       'Разные продукты/написания одной компании — один проект. Сначала самый сильный повод для криптоаудитории. '+
       'Верни JSON {selections:[{title:"буквально полный проверенный заголовок",projectKey:"canonical-project-slug",project:"Короткое название проекта из заголовка или summary"}]}. '+
@@ -713,7 +743,7 @@ async function main(): Promise<void> {
 
   let articles: DraftArticle[];
   try {
-    articles = await research();
+    articles = await researchDailyEdition();
   } catch (e) {
     fail(`[daily-draft] research failed: ${(e as Error).message}`, 1);
     return;

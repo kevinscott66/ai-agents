@@ -69,5 +69,5 @@ test('format repair uses checked facts and rechecks the corrected article',async
   expect(prompt).toContain('repairKey');expect(prompt).toContain('required');
   expect(prompt).not.toContain('Материалы и замечания');return JSON.stringify({articles:[article]});
  },verify:async c=>{checks++;return verdictFrom(valid(),[],c);}});
- expect(writes).toBe(2);expect(checks).toBe(2);expect(result).toHaveLength(1);
+ expect(writes).toBe(2);expect(checks).toBe(3);expect(result).toHaveLength(1);
 });
