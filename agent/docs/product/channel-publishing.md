@@ -226,7 +226,7 @@ photo, link/custom-emoji entities and bold coverage. Telegram may split one bold
 entity where a link starts; identical coverage is valid. A send/readback ambiguity
 retains the attempted draft and returned ID for inspection, never automatic resend.
 Existing pending drafts and weekly formats remain readable through their legacy
-branches. Format repairs and factual repairs share the same one-correction budget.
+branches. Current daily correction follows the [fact-bound stages](../../../docs/delabs-editorial.md#positive-fact-bound-daily-repair); guide and weekly budgets remain separate.
 
 ## Reference layout correction — 30 October 2026
 
@@ -250,11 +250,14 @@ publication protection still applies.
 
 ## Bounded edition repair and event comparison — 8 November 2026
 
-One correction call now receives all rejected candidates and their individual
-format/factual findings. Up to four corrected stories must retain an original
-source URL and independently pass the same final gates; failed sources, stale
-news and duplicates do not become eligible through this repair. No additional
-unbounded model loop, send or fallback delivery was introduced.
+The current [daily correction contract](../../../docs/delabs-editorial.md#positive-fact-bound-daily-repair)
+supersedes the earlier free-form rewrite of rejected copy. One factual rewrite
+uses a positive source-bound set; a separate single field-only formatting pass
+can repair malformed copy before full independent verification. Sources, date,
+fact IDs and already valid fields cannot be changed by that format patch. Final
+factual failures do not get another rewrite. The two-batch ceiling,3–4distinct
+projects and all publication safeguards remain; there is no unbounded model loop,
+send or fallback delivery.
 
 The verifier receives bounded related publication history and must explicitly
 confirm a new material event with an actually opened source from the final story.

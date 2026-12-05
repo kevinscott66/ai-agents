@@ -71,3 +71,15 @@ export function repairEntries(raw:string):unknown[]{
  if(raw.length>48000)throw Error('Repair response too large');const v=extractModelObject(raw);
  if(!keys(v,['articles'])||!Array.isArray(v.articles)||v.articles.length>4)throw Error('Invalid repair response');return v.articles;
 }
+
+
+/** A format response cannot replace already valid fields, source/date or fact selection. */
+export function applyRepairFormatPatch(base:unknown,patch:unknown,fields:readonly string[]):unknown{
+ if(!keys(base,['repairKey','usedFactIds','title','summary','body'])||!keys(patch,['repairKey','fields']))throw Error('Invalid format patch schema');
+ const b=base as Record<string,unknown>,p=patch as Record<string,unknown>;
+ const names=[...new Set(fields)];
+ if(!names.length||names.some(k=>!['title','summary','body'].includes(k))||p.repairKey!==b.repairKey||!keys(p.fields,names))throw Error('Format patch changed its authority');
+ const values=p.fields as Record<string,unknown>;
+ if(names.some(k=>typeof values[k]!=='string'||(values[k]as string).length>5000))throw Error('Format patch must contain bounded strings');
+ return{...b,...values};
+}

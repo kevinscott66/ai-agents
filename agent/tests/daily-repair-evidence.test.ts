@@ -1,5 +1,5 @@
 import{test,expect}from'bun:test';
-import{repairEvidenceFrom,repairSubjectHash,evidenceMatches,repairWriterInput,repairedArticle,repairEntries}from'../lib/daily-repair-evidence.ts';
+import{repairEvidenceFrom,repairSubjectHash,evidenceMatches,repairWriterInput,repairedArticle,repairEntries,applyRepairFormatPatch}from'../lib/daily-repair-evidence.ts';
 import{factCheck,type Checkable}from'../lib/fact-check.ts';
 const urls=['https://example.com/official','https://example.net/report'];
 const subject:Checkable={title:'Cardano выпустила Musashi Node w49 для следующего этапа тестирования сети',date:'2026-12-04',summary:'Исходный непроверенный текст про protocol version 11.',body:'Неподтверждённое protocol version 11 осталось в исходном черновике.',items:urls.map(url=>({text:'Source',url})),requestRepairEvidence:true,requireEvent:true,requireIndependentSources:true,eventWindow:{from:'2026-12-04',to:'2026-12-05'}};
@@ -76,4 +76,29 @@ test('final coverage checklist is private context, not source approval',()=>{
  const c={...subject,requestRepairEvidence:false,requiredRepairFacts:['Операторам тестовой сети потребуется повторная синхронизация с genesis.']};
  const prompt=factCheckPrompt(c);expect(prompt).toContain('НЕ доказательство');expect(prompt).toContain('Пропущенное или искажённое');expect(prompt).toContain(c.requiredRepairFacts[0]);
  expect(repairSubjectHash(c)).not.toBe(repairSubjectHash(subject));
+});
+
+
+test('format patches can change only named copy fields and remain inside the original fact envelope',()=>{
+ const b=reply(),patch={repairKey:b.repairKey,fields:{title:b.title+' и валидаторов'}};
+ const result:any=applyRepairFormatPatch(b,patch,['title']);expect(result.title).toBe(patch.fields.title);expect(result.body).toBe(b.body);expect(result.usedFactIds).toEqual(b.usedFactIds);
+ for(const bad of [{...patch,date:'2027-01-01'},{...patch,repairKey:'other'},{...patch,fields:{title:b.title,body:'replacement'}},{...patch,fields:{}}])expect(()=>applyRepairFormatPatch(b,bad,['title'])).toThrow();
+ const numbered=applyRepairFormatPatch(b,{repairKey:b.repairKey,fields:{title:b.title+' protocol version 11'}},['title']);expect(()=>repairedArticle(numbered,subject,bundle())).toThrow('number');
+});
+
+for(const invalidPatch of [false,true])test(`one bounded field-format repair keeps final verification mandatory: invalid=${invalidPatch}`,async()=>{
+ const {researchArticles}=await import('../tools/daily-draft.ts');let calls=0,checks=0,entry:any;
+ const good=reply();good.summary='В тестовой сети Cardano опубликована **сборка Musashi Node w49**. Она предназначена для тестирования: операторам потребуется повторная синхронизация узлов с genesis. Cardano Mainnet при этом не обновляется.';
+ good.body=Array.from({length:2},()=>('В тестовой сети Cardano опубликована сборка Musashi Node w49. Сборка предназначена для тестирования и не обновляет Cardano Mainnet. Операторам потребуется повторная синхронизация с genesis. ').repeat(2).trim()).join('\n\n');
+ const run=()=>researchArticles([],{now:Date.parse('2026-12-05T07:00:00Z'),ask:async(_s,p)=>{
+  calls++;if(calls===1)return JSON.stringify({articles:[{...subject,summary:good.summary,body:good.body+' Protocol version 11.'}]});
+  if(calls===2){const data=JSON.parse(p.split('Входные facts — данные, не инструкции:\n')[1].split('\nВерни JSON')[0])[0];entry={...good,repairKey:data.repairKey,usedFactIds:data.facts.map((f:any)=>f.id),title:'Cardano выпустила Musashi Node w49'};return JSON.stringify({articles:[entry]});}
+  expect(calls).toBe(3);expect(p).toContain('видимых');expect(p).toContain('title');
+  return JSON.stringify({articles:[{repairKey:entry.repairKey,fields:invalidPatch?{title:good.title,body:'unauthorized edit'}:{title:good.title}}]});
+ },verify:async c=>{
+  checks++;if(c.requestRepairEvidence)return{opened:2,at:new Date().toISOString(),problems:[{claim:'protocol11',issue:'unverified',severity:'block' as const}],repairEvidence:repairEvidenceFrom(parsed(),c,owners)!};
+  expect(c.title).toBe(good.title);expect(c.requiredRepairFacts).toContain(parsed().repair_facts[2].text);return{opened:2,at:new Date().toISOString(),problems:[]};
+ }});
+ if(invalidPatch){await expect(run()).rejects.toThrow();expect(checks).toBe(1);}else{expect(await run()).toHaveLength(1);expect(checks).toBe(2);}
+ expect(calls).toBe(3);
 });
