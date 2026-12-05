@@ -224,3 +224,14 @@ lengths and paragraph count, including visible lengths without Markdown. None of
 these diagnostics enters reader copy. Existing event/freshness/novelty checks,
 the one repair per research batch, two-batch ceiling and three-to-four-project
 publication contract are unchanged. Regression: `daily-source-recovery.test.ts`.
+
+Daily editorial service opts into the live-catalog-verified Codex subscription
+model `gpt-5.6-sol` with `CODEX_EDITORIAL_EFFORT=medium`, through its scoped service
+drop-in. The adapter verifies the requested effort against that selected model's
+bundled capabilities; unsupported settings stop with a sanitized model failure.
+No explicit effort preserves the existing model default for other services.
+The CLI keeps the same source-only tools, read-only sandbox, version pin, auth
+path and bounded timeout. Writer and checker still use separate contexts and
+all existing factual and format gates. This is a quality configuration, not a
+promise that every news day has enough eligible stories. Regression:
+`editorial-model-quality.test.ts` exercises the actual CLI argument boundary.
