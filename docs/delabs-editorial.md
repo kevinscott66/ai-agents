@@ -226,7 +226,7 @@ the one repair per research batch, two-batch ceiling and three-to-four-project
 publication contract are unchanged. Regression: `daily-source-recovery.test.ts`.
 
 Daily editorial service opts into the live-catalog-verified Codex subscription
-model `gpt-5.6-sol` with `CODEX_EDITORIAL_EFFORT=medium`, through its scoped service
+model `gpt-5.6-sol` with `CODEX_EDITORIAL_EFFORT=high`, through its scoped service
 drop-in. The adapter verifies the requested effort against that selected model's
 bundled capabilities; unsupported settings stop with a sanitized model failure.
 No explicit effort preserves the existing model default for other services.
@@ -249,3 +249,38 @@ approval flags and provider errors do not enter this lane. Prior checker JSON is
 untrusted and omitted above16,000characters. Surplus non-item record metadata is not admitted as evidence; it can only trigger this fresh check. The writer's one content repair and
 the two-batch ceiling stay unchanged. Regression:
 `editorial-source-table-repair.test.ts`.
+
+
+## Positive fact-bound daily repair
+
+A rejected news draft is no longer the factual input to its repair writer. The
+initial independent checker may return a separate positive set of3–12 facts for
+the same event. Each fact requires at least two opened, item-bound independent
+owners, with official primary authorship, a confirmed in-window event date and
+explicit coverage of material conditions. A rejected original stays rejected.
+No positive set means no free-form rewrite; guide verification does not use this
+news repair contract.
+
+`daily-repair-evidence.ts` assigns fact IDs and binds the set to the original
+article, ordered sources, date window, verification profile and prior-publication
+context. Only approved facts, their IDs and code-selected sources/date reach the
+repair writer. The response has exact keys and may neither replace provenance
+nor introduce source URLs or numeric tokens absent from its selected facts.
+Unknown IDs, duplicate IDs and missing mandatory IDs stop the rewrite. The code
+adds date and sources before the ordinary independent final factual, format,
+freshness and duplicate checks; a repaired article cannot request another repair.
+
+These are structural guarantees, not semantic proof: declaring a mandatory ID
+alone does not demonstrate that its condition survived in the prose, and numeric
+membership does not establish a number's subject, unit or meaning. The final
+checker must still read and assess the complete rendered article. The controller
+also passes the required fact texts as an explicitly untrusted coverage checklist
+to that final check. It requires re-reading sources and checking modality, scope
+and omitted conditions; the earlier fact set is never source authority. The writer's
+private positive set is never published as text, nor does it relax source gates.
+There remains one batched rewrite and at most two research batches for a3–4
+project digest. Format-invalid candidates with otherwise valid security/date
+inputs now receive an initial factual check so they can earn a safe fact set;
+this intentionally increases work on that path. Regression coverage lives in
+`daily-repair-evidence.test.ts`, including unsupported protocol-version leakage,
+subject/date/source binding, mandatory-ID rejection and independent final checks.

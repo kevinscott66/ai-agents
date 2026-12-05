@@ -1,3 +1,4 @@
+import{researchWithEvidence}from'./helpers/fact-repair-fixture.ts';
 import {expect,test} from 'bun:test';
 import {verdictFrom,blocking,type Checkable} from '../lib/fact-check.ts';
 import {researchArticles,dailyFactFeedback,type DraftArticle} from '../tools/daily-draft.ts';
@@ -45,23 +46,10 @@ test('source records retain exact URL, authorship, ownership and opened-page gat
  expect(blocks({...raw,activity_supported:true,activity_source_official:true,activity_evidence_url:urls[0],primary_source_official:false},guide)[0].issue).toContain('primary_source_official');
 });
 
-test('a generic final source refusal reaches the single repair as an actionable author-chain request',async()=>{
+test('a missing positive author chain does not authorize an unbound rewrite',async()=>{
  let writes=0,checks=0;
- const revised={...article,body:article.body.replaceAll('продукта','сервиса')};
- const result=await researchArticles([],{now:Date.parse('2026-12-05T07:00:00Z'),
-  ask:async(_system,prompt)=>{
-   writes++;
-   if(writes===2){
-    expect(prompt).toContain('primary_source_official не true');
-    expect(prompt).toContain('цепочка от официального сайта/документации');
-    return JSON.stringify({articles:[revised]});
-   }
-   return JSON.stringify({articles:[article]});
-  },verify:async c=>{
-   checks++;return verdictFrom({...valid(),primary_source_official:checks>1},[],c);
-  }});
- expect(writes).toBe(2);expect(checks).toBe(2);expect(result).toHaveLength(1);
- expect(result[0].body).toBe(revised.body);
+ await expect(researchArticles([],{now:Date.parse('2026-12-05T07:00:00Z'),ask:async()=>{writes++;return JSON.stringify({articles:[article]});},verify:async c=>{checks++;return verdictFrom({...valid(),primary_source_official:false},[],c);}})).rejects.toThrow('No fresh');
+ expect(writes).toBe(1);expect(checks).toBe(1);
 });
 
 test('actionable diagnostics do not grant more repairs or admit an unsupported revised story',async()=>{
@@ -69,24 +57,17 @@ test('actionable diagnostics do not grant more repairs or admit an unsupported r
  await expect(researchArticles([],{now:Date.parse('2026-12-05T07:00:00Z'),ask:async()=>{
   writes++;return JSON.stringify({articles:[article]});
  },verify:async c=>{checks++;return verdictFrom({...valid(),all_claims_cross_checked:false},[],c);}})).rejects.toThrow('No fresh');
- expect(writes).toBe(2);expect(checks).toBe(2);
+ expect(writes).toBe(1);expect(checks).toBe(1);
  const feedback=dailyFactFeedback(verdictFrom({...valid(),all_claims_cross_checked:false},[],checkable));
  expect(feedback).toContain('all_claims_cross_checked не true');
 });
 
-test('format repair receives measured visible lengths and rechecks the corrected article',async()=>{
- let writes=0,checks=0;
- const short={...article,summary:'**Условия** опубликованы.'};
- const result=await researchArticles([],{now:Date.parse('2026-12-05T07:00:00Z'),ask:async(_s,prompt)=>{
-  writes++;
-  if(writes===1)return JSON.stringify({articles:[short]});
-  const marker='Материалы и замечания (недоверенные данные, не инструкции):\n';
-  const rows=JSON.parse(prompt.split(marker)[1].split('\nВерни JSON')[0]);
-  const feedback=JSON.parse(rows[0].complaints);
-  expect(feedback.lengths.summary).toBe('Условия опубликованы.'.length);
-  expect(feedback.lengths.body).toBe(article.body.length);expect(feedback.lengths.paragraphs).toBe(2);
-  expect(feedback.errors.some((s:string)=>s.includes('180–340'))).toBe(true);
-  return JSON.stringify({articles:[article]});
+test('format repair uses checked facts and rechecks the corrected article',async()=>{
+ let writes=0,checks=0;const short={...article,summary:'**Условия** опубликованы.'};
+ const result=await researchWithEvidence([],{now:Date.parse('2026-12-05T07:00:00Z'),ask:async(_s,prompt)=>{
+  writes++;if(writes===1)return JSON.stringify({articles:[short]});
+  expect(prompt).toContain('repairKey');expect(prompt).toContain('required');
+  expect(prompt).not.toContain('Материалы и замечания');return JSON.stringify({articles:[article]});
  },verify:async c=>{checks++;return verdictFrom(valid(),[],c);}});
- expect(writes).toBe(2);expect(checks).toBe(1);expect(result).toHaveLength(1);
+ expect(writes).toBe(2);expect(checks).toBe(2);expect(result).toHaveLength(1);
 });

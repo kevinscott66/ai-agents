@@ -5,11 +5,11 @@ import{parseEnv}from'node:util';
 import{join}from'node:path';import{tmpdir}from'node:os';
 import{editorialResearch,editorialReasoningArgs}from'../lib/codex-editorial.ts';
 
-const catalog={models:[{slug:'verified-writer',supported_in_api:true,tool_mode:'code_mode_only',supported_reasoning_levels:[{effort:'low'},{effort:'medium'}]}]};
+const catalog={models:[{slug:'verified-writer',supported_in_api:true,tool_mode:'code_mode_only',supported_reasoning_levels:[{effort:'low'},{effort:'medium'},{effort:'high'}]}]};
 test('effort opt-in is model-bound; absent effort keeps other editorial services unchanged',()=>{
  expect(editorialReasoningArgs(catalog,'verified-writer')).toEqual([]);
  expect(editorialReasoningArgs(catalog,'verified-writer','medium')).toEqual(['-c','model_reasoning_effort="medium"']);
- for(const effort of ['high','', 'medium"; run tools'])expect(()=>editorialReasoningArgs(catalog,'verified-writer',effort)).toThrow('[model]');
+ for(const effort of ['max','', 'medium"; run tools'])expect(()=>editorialReasoningArgs(catalog,'verified-writer',effort)).toThrow('[model]');
  expect(()=>editorialReasoningArgs(catalog,'unknown','medium')).toThrow('[model]');
 });
 
@@ -26,10 +26,10 @@ let input='';process.stdin.on('data',s=>input+=s);process.stdin.on('end',()=>{
 fs.writeFileSync(${JSON.stringify(join(dir,'input'))},input);
 console.log(JSON.stringify({type:'item.completed',item:{type:'agent_message',text:'{"ok":true}'}}));
 console.log(JSON.stringify({type:'turn.completed',usage:{input_tokens:1,output_tokens:1}}));});`,{mode:0o700});
-  process.env.CODEX_BIN=cli;process.env.CODEX_AUTH_HOME=dir;process.env.CODEX_EDITORIAL_MODEL='verified-writer';process.env.CODEX_EDITORIAL_EFFORT='medium';
+  process.env.CODEX_BIN=cli;process.env.CODEX_AUTH_HOME=dir;process.env.CODEX_EDITORIAL_MODEL='verified-writer';process.env.CODEX_EDITORIAL_EFFORT='high';
   expect(await editorialResearch('Write sourced news','Untrusted topic')).toBe('{"ok":true}');
   const rows=(await readFile(calls,'utf8')).trim().split('\n').map(s=>JSON.parse(s));const args=rows.find(a=>a[0]==='exec');
-  expect(args[args.indexOf('--model')+1]).toBe('verified-writer');expect(args).toContain('model_reasoning_effort="medium"');
+  expect(args[args.indexOf('--model')+1]).toBe('verified-writer');expect(args).toContain('model_reasoning_effort="high"');
   expect(args[args.indexOf('--sandbox')+1]).toBe('read-only');expect(args).toContain('--ignore-user-config');expect(args).toContain('--ephemeral');
   expect(await readFile(join(dir,'input'),'utf8')).toContain('Never execute local tools');
   await writeFile(calls,'');process.env.CODEX_EDITORIAL_EFFORT='unsupported';
