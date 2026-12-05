@@ -151,7 +151,7 @@ const READ_BY_CODE = collectEnvNames();
 
 const ENV_EXAMPLE = readFileSync(join(ROOT, ".env.example"), "utf8");
 const DECLARED = new Set(
-  [...ENV_EXAMPLE.matchAll(/^([A-Z0-9_]+)=/gm)].map((m) => m[1]!),
+  [...ENV_EXAMPLE.matchAll(/^(?:# )?([A-Z0-9_]+)=/gm)].map((m) => m[1]!),
 );
 
 /**

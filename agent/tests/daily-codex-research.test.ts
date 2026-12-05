@@ -1,8 +1,9 @@
+import{researchWithEvidence as researchArticles}from'./helpers/fact-repair-fixture.ts';
 import {expect,test} from 'bun:test';
 import {readFileSync,mkdtempSync,rmSync,existsSync,writeFileSync,mkdirSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {dailySourceFetch,acquireDraftLock,releaseDraftLock,DRAFT_LOCK_MAX_AGE_MS,researchArticles,recentPublishedTitles,recentChannelTitles,channelTitles,primarySourceLink,buildPreviewText,type DraftArticle} from '../tools/daily-draft.ts';
+import {dailySourceFetch,acquireDraftLock,releaseDraftLock,DRAFT_LOCK_MAX_AGE_MS,recentPublishedTitles,recentChannelTitles,channelTitles,primarySourceLink,buildPreviewText,type DraftArticle} from '../tools/daily-draft.ts';
 import {buildFinalText,runPublicationLocked} from '../tools/approve-poll.ts';
 import {verdictFrom,factCheckPrompt,type Checkable} from '../lib/fact-check.ts';
 
@@ -99,7 +100,7 @@ test('only one editorial repair per edition is allowed and revised text must pas
  const fixed={...article(),body:Array.from({length:2},()=>('Подтверждённые условия тестирования продукта опубликованы командой. ').repeat(6).trim()).join('\n\n')};
  const result=await researchArticles([],{now,ask:async(_system,prompt)=>{
   writes++;
-  if(writes===2){expect(prompt).toContain('unsupported forecast must be removed');return JSON.stringify({articles:[fixed]});}
+  if(writes===2){expect(prompt).not.toContain('unsupported forecast must be removed');expect(prompt).toContain('repairKey');return JSON.stringify({articles:[fixed]});}
   return JSON.stringify({articles:[article()]});
  },verify:async c=>{checks++;return c.body===fixed.body?passed():rejected;}});
  expect(writes).toBe(2);expect(checks).toBe(2);expect(result[0].body).toBe(fixed.body);
@@ -109,14 +110,14 @@ test('only one editorial repair per edition is allowed and revised text must pas
  expect(writes).toBe(2);expect(checks).toBe(2);
 });
 
-test('repair receives every blocked claim, field and source rather than losing later conditions after 1800 characters',async()=>{
+test('repair receives positive facts instead of treating even a long list of complaints as factual authority',async()=>{
  const draft=article(),fixed={...draft,body:draft.body.replaceAll('продукта','сервиса')};let asks=0,checks=0;
  const source='https://example.net/independent';
  const result=await researchArticles([],{now,ask:async(_s,prompt)=>{
   asks++;
   if(asks===1)return JSON.stringify({articles:[draft]});
-  expect(prompt).toContain('Неограниченное число кадров');expect(prompt).toContain('Полная стоимость участия');
-  expect(prompt).toContain(source);expect(prompt).toContain('deadline');
+  expect(prompt).not.toContain('Неограниченное число кадров');expect(prompt).not.toContain('Полная стоимость участия');
+  expect(prompt).toContain('facts');expect(prompt).toContain('required');
   return JSON.stringify({articles:[fixed]});
  },verify:async()=>{
   checks++;
@@ -139,7 +140,7 @@ test('a repaired source keeps topic binding after the same referral normalizatio
 test('TZ format and factual corrections share one bounded repair and never bypass verification',async()=>{
  let asks=0,checks=0;const valid=article();
  const result=await researchArticles([],{now,ask:async()=>{asks++;return JSON.stringify({articles:[asks===1?{...valid,summary:valid.summary.replaceAll('**','')}:valid]});},verify:async()=>{checks++;return passed();}});
- expect(asks).toBe(2);expect(checks).toBe(1);expect(result).toHaveLength(1);
+ expect(asks).toBe(2);expect(checks).toBe(2);expect(result).toHaveLength(1);
 });
 
 test('stale, future, invalid and missing dates cannot become today; duplicates never reach the verifier',async()=>{
@@ -234,10 +235,10 @@ test('one batch repair fixes all malformed stories, preserving strict gates and 
  const result=await researchArticles([],{now,ask:async(_s,prompt)=>{
   asks++;
   if(asks===1)return JSON.stringify({articles:[{...a,summary:a.summary.replaceAll('**','')},{...b,title:'Omega запустил продукт'}]});
-  expect(prompt).toContain('жирных');expect(prompt).toContain('70–130');
+  expect(prompt).toContain('акцентами');expect(prompt).toContain('70–130');
   return JSON.stringify({articles:[a,b]});
  },verify:async()=>{checks++;return passed();}});
- expect(asks).toBe(2);expect(checks).toBe(2);expect(result.map(x=>x.title)).toEqual([a.title,b.title]);
+ expect(asks).toBe(2);expect(checks).toBe(4);expect(result.map(x=>x.title)).toEqual([a.title,b.title]);
  let seen=0;
  await expect(researchArticles([],{now,ask:async()=>JSON.stringify({articles:[++seen===1?{...a,summary:'short'}:b]}),verify:async()=>passed()})).rejects.toThrow('No fresh');
 });

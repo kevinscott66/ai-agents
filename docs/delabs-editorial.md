@@ -14,13 +14,12 @@ ownership cannot be overwritten by the model. The final projected guide still
 passes style, campaign and factual checks. Apply the paired website projection
 before installing the editor.
 
-The daily draft allows one edition-wide repair call. `dailyFactFeedback` retains
-each blocking claim, issue, location and source in bounded JSON, rather than a
-truncated concatenation of issue strings. Source links are cleaned before matching
-a repaired story to its rejected topic. This does not allow unrelated stories,
-skip final verification or add inference calls. The initial search must establish
-fresh dates and independent source owners before writing, distinguish future
-announcements from completed launches and keep material financial risks.
+Daily correction uses the [positive fact-bound contract](#positive-fact-bound-daily-repair).
+`dailyFactFeedback` retains blocking claims, locations and sources in private
+bounded diagnostics; it is not permission to preserve every unmentioned draft
+claim. The initial search must establish fresh dates and independent source
+owners, distinguish announcements from completed launches and keep material
+financial risks. Final factual rejection never becomes a formatting retry.
 
 Regression coverage: `activity-publication.test.ts`,
 `daily-codex-research.test.ts`, `daily-draft-turn-budget.test.ts` and
@@ -205,3 +204,98 @@ Weekly recap CTAs point to the exact original @delabsru message, independently o
 Before preparing a recap, the userbot resolves the public username and verifies its fixed source-channel ID, then reads the actual messages. Deleted/empty posts, mismatched projects and messages outside the Moscow week are excluded. API/Telegram failures stop preparation without replacing pending work. Existing Sunday19:30/19:45 preparation,20:00 delivery, expiry, locks, target switch and receipts are unchanged. Weekly policy2 validates its3–6 Telegram CTAs before publication; legacy policy1 remains readable.
 
 The formatter uses short project blocks without the generic reminder. Custom `⏺️`/`⏺` source markers share the original animated document ID, and the same emoji builder runs for preview and final publication. Existing source CTA/footer entities are retained, including the original static custom footer emoji; preserving animated markers is not a claim that every source emoji is animated. These changes do not switch daily digest article links or create weekly articles on the site.
+
+## Actionable daily source and format recovery
+
+Independence failures retain their exact admission predicate. Private factual
+feedback identifies missing official-author or cross-checked-claims flags,
+insufficient normalized owners, unread or mismatched source URLs and malformed
+source records. At most four record-level details plus four aggregate reasons
+are emitted. A false/missing/string boolean is never promoted to success; an
+invalid extra record still rejects even when two other valid owners exist.
+
+The checker copies exact input source URLs into its evidence records after
+reading any redirect destination and explains false flags with a concrete claim
+or missing authorship chain. The news writer starts from facts corroborated by
+both independent owners, omits optional unsupported details and retains material
+participation restrictions. Format feedback carries measured title/summary/body
+lengths and paragraph count, including visible lengths without Markdown. None of
+these diagnostics enters reader copy. Existing event/freshness/novelty checks,
+the bounded correction stages below, two-batch ceiling and three-to-four-project
+publication contract are unchanged. Regression: `daily-source-recovery.test.ts`.
+
+Daily editorial service opts into the live-catalog-verified Codex subscription
+model `gpt-5.6-sol` with `CODEX_EDITORIAL_EFFORT=high`, through its scoped service
+drop-in. The adapter verifies the requested effort against that selected model's
+bundled capabilities; unsupported settings stop with a sanitized model failure.
+No explicit effort preserves the existing model default for other services.
+The CLI keeps the same source-only tools, read-only sandbox, version pin, auth
+path and bounded timeout. Writer and checker still use separate contexts and
+all existing factual and format gates. This is a quality configuration, not a
+promise that every news day has enough eligible stories. Regression:
+`editorial-model-quality.test.ts` exercises the actual CLI argument boundary.
+
+A surplus-URL-only checker response has its own recovery lane. When the initial
+verdict asserts official authorship and complete corroboration, already binds two
+opened independent owners including the first item, and its sole blocking issue
+is extra `independent_sources` URLs outside the article's items, `factCheck` can
+request one fresh full verdict for the unchanged article. It does not discard the
+extra records and accept the old verdict. The checker must reassess all claims
+using the listed items; if extra sources were essential, corroboration must fail.
+The second response goes through every normal gate and cannot trigger another
+retry. Conflicting owners or malformed records for item-bound URLs, missing evidence, actual unsupported claims, false
+approval flags and provider errors do not enter this lane. Prior checker JSON is
+untrusted and omitted above16,000characters. Surplus non-item record metadata is not admitted as evidence; it can only trigger this fresh check. The writer's one content repair and
+the two-batch ceiling stay unchanged. Regression:
+`editorial-source-table-repair.test.ts`.
+
+
+## Positive fact-bound daily repair
+
+A rejected news draft is no longer the factual input to its repair writer. The
+initial independent checker may return a separate positive set of3–12 facts for
+the same event. Each fact requires at least two opened, item-bound independent
+owners, with official primary authorship, a confirmed in-window event date and
+explicit coverage of material conditions. A rejected original stays rejected.
+No positive set means no free-form rewrite; guide verification does not use this
+news repair contract.
+
+`daily-repair-evidence.ts` assigns fact IDs and binds the set to the original
+article, ordered sources, date window, verification profile and prior-publication
+context. Only approved facts, their IDs and code-selected sources/date reach the
+repair writer. The response has exact keys and may neither replace provenance
+nor introduce source URLs or numeric tokens absent from its selected facts.
+Unknown IDs, duplicate IDs and missing mandatory IDs stop the rewrite. The code
+adds date and sources before the ordinary independent final factual, format,
+freshness and duplicate checks; a final factual rejection cannot request another
+content repair.
+
+These are structural guarantees, not semantic proof: declaring a mandatory ID
+alone does not demonstrate that its condition survived in the prose, and numeric
+membership does not establish a number's subject, unit or meaning. The final
+checker must still read and assess the complete rendered article. The controller
+also passes the required fact texts as an explicitly untrusted coverage checklist
+to that final check. It requires re-reading sources and checking modality, scope
+and omitted conditions; the earlier fact set is never source authority. The writer's
+private positive set is never published as text, nor does it relax source gates.
+There remains one batched factual rewrite and at most two research batches for a3–4
+project digest. Format-invalid candidates with otherwise valid security/date
+inputs now receive an initial factual check so they can earn a safe fact set;
+this intentionally increases work on that path. Regression coverage lives in
+`daily-repair-evidence.test.ts`, including unsupported protocol-version leakage,
+subject/date/source binding, mandatory-ID rejection and independent final checks.
+
+
+Daily format validation now returns field-addressed diagnostics from the same
+`dailyCopyIssues` used by normal admission. After a structurally valid bound
+rewrite, format-invalid fields receive at most one separate batched correction.
+The model may return only the named title/summary/body fields for the matching
+repair key; it cannot change valid fields, sources, date or selected fact IDs.
+The complete patched article is revalidated against the original sealed fact
+set and all normal format/style/source/freshness/novelty gates, then independently
+fact-checked. A factual rejection cannot trigger this format lane. Invalid or
+still-malformed patches stop; there is no recursive retry. Other candidate stories
+remain intact. This adds at most one writer call per research batch (maximum
+three including initial research and factual rewrite); the two-batch ceiling
+and minimum three distinct projects remain unchanged. Format-invalid intermediate
+copy does not consume an unnecessary final source check before being repaired.

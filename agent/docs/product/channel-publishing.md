@@ -5,7 +5,7 @@
 After the live catalog and exact original @delabsru messages pass the existing
 week/project/source gate, `weekly-editorial.ts` gives at most24 accepted items to
 the existing inference-only Codex adapter. The copy role chooses3–6 distinct
-projects (up to2 guides and4 news items), orders them for the audience and writes a
+projects, orders them for the audience and writes a
 short factual headline and35–240 character summaries. The full accepted article
 lead remains evidence; a generic first sentence is not the only input.
 
@@ -13,6 +13,15 @@ The model returns numeric input indices and plain copy. Code owns project labels
 URLs, week dates, footer and custom emoji. Schema, copy residue, numbers, duplicate
 projects, format and caption limits are checked before a separate QA-role call
 checks every claim against the accepted article evidence and original messages.
+The review receives only selected entries, each bound to its exact catalog index,
+original source URL/message ID, accepted facts and original message. Unselected
+posts, including another campaign of the same project, cannot supply evidence for
+a different CTA.
+The writer receives accepted article facts, not raw Telegram text. Historical
+originals are supplied only to the reviewer to check event/campaign relevance of
+the bound CTA. A detail absent from an abbreviated original is not a factual
+contradiction; unverified claims in that original cannot replace accepted facts.
+The verdict checks the proposed headline/summary, not every unused evidence field.
 Only an explicit supported verdict with no findings admits the rewrite. One
 repair may use the complete rejected draft; persistent failure produces no queue
 entry or unreviewed fallback. Both calls have no tools through the existing
@@ -31,6 +40,12 @@ closed before model work. Existing Sunday timing, target, pending lock, delivery
 receipts, preview/final emoji builder and Telegram-only weekly policy remain.
 Legacy weekly format2 and already queued text remain readable. A manually edited
 test example is not a delivery receipt for the scheduled Sunday slot.
+
+News/guide balance is an editorial preference, not a blocking quota. The source
+contract requires3–6 distinct projects with verified original links; it allows
+five news and one guide, all news, or another valid mix. The earlier reference
+formatter also filled remaining slots from either category. A category count
+must not reject an otherwise valid roundup before its independent factual review.
 
 The daily channel publisher is separate from the site editor. It uses the existing
 pinned Codex subscription adapter in `lib/codex-editorial.ts`; no Claude runtime or
@@ -211,7 +226,7 @@ photo, link/custom-emoji entities and bold coverage. Telegram may split one bold
 entity where a link starts; identical coverage is valid. A send/readback ambiguity
 retains the attempted draft and returned ID for inspection, never automatic resend.
 Existing pending drafts and weekly formats remain readable through their legacy
-branches. Format repairs and factual repairs share the same one-correction budget.
+branches. Current daily correction follows the [fact-bound stages](../../../docs/delabs-editorial.md#positive-fact-bound-daily-repair); guide and weekly budgets remain separate.
 
 ## Reference layout correction — 30 October 2026
 
@@ -235,11 +250,14 @@ publication protection still applies.
 
 ## Bounded edition repair and event comparison — 8 November 2026
 
-One correction call now receives all rejected candidates and their individual
-format/factual findings. Up to four corrected stories must retain an original
-source URL and independently pass the same final gates; failed sources, stale
-news and duplicates do not become eligible through this repair. No additional
-unbounded model loop, send or fallback delivery was introduced.
+The current [daily correction contract](../../../docs/delabs-editorial.md#positive-fact-bound-daily-repair)
+supersedes the earlier free-form rewrite of rejected copy. One factual rewrite
+uses a positive source-bound set; a separate single field-only formatting pass
+can repair malformed copy before full independent verification. Sources, date,
+fact IDs and already valid fields cannot be changed by that format patch. Final
+factual failures do not get another rewrite. The two-batch ceiling,3–4distinct
+projects and all publication safeguards remain; there is no unbounded model loop,
+send or fallback delivery.
 
 The verifier receives bounded related publication history and must explicitly
 confirm a new material event with an actually opened source from the final story.
