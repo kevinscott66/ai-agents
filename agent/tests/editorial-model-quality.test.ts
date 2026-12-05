@@ -1,5 +1,7 @@
 import {expect,test}from'bun:test';
 import{mkdtemp,writeFile,readFile,rm}from'node:fs/promises';
+import{readFileSync}from'node:fs';
+import{parseEnv}from'node:util';
 import{join}from'node:path';import{tmpdir}from'node:os';
 import{editorialResearch,editorialReasoningArgs}from'../lib/codex-editorial.ts';
 
@@ -34,4 +36,11 @@ console.log(JSON.stringify({type:'turn.completed',usage:{input_tokens:1,output_t
   await expect(editorialResearch('Write sourced news','topic')).rejects.toThrow('[model]');
   const refused=(await readFile(calls,'utf8')).trim().split('\n').map(s=>JSON.parse(s));expect(refused.map(a=>a[0])).toEqual(['--version','debug']);
  }finally{for(const key of keys)if(old[key]===undefined)delete process.env[key];else process.env[key]=old[key];await rm(dir,{recursive:true,force:true});}
+});
+
+// An optional example must not activate an invalid empty setting when copied.
+test('copying the environment template leaves the opt-in reasoning key absent',()=>{
+ const env=parseEnv(readFileSync(join(import.meta.dir,'../.env.example'),'utf8'));
+ expect(env.CODEX_EDITORIAL_EFFORT).toBeUndefined();
+ expect(editorialReasoningArgs(catalog,'verified-writer',env.CODEX_EDITORIAL_EFFORT)).toEqual([]);
 });

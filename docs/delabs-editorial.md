@@ -235,3 +235,17 @@ path and bounded timeout. Writer and checker still use separate contexts and
 all existing factual and format gates. This is a quality configuration, not a
 promise that every news day has enough eligible stories. Regression:
 `editorial-model-quality.test.ts` exercises the actual CLI argument boundary.
+
+A surplus-URL-only checker response has its own recovery lane. When the initial
+verdict asserts official authorship and complete corroboration, already binds two
+opened independent owners including the first item, and its sole blocking issue
+is extra `independent_sources` URLs outside the article's items, `factCheck` can
+request one fresh full verdict for the unchanged article. It does not discard the
+extra records and accept the old verdict. The checker must reassess all claims
+using the listed items; if extra sources were essential, corroboration must fail.
+The second response goes through every normal gate and cannot trigger another
+retry. Conflicting owners or malformed records for item-bound URLs, missing evidence, actual unsupported claims, false
+approval flags and provider errors do not enter this lane. Prior checker JSON is
+untrusted and omitted above16,000characters. Surplus non-item record metadata is not admitted as evidence; it can only trigger this fresh check. The writer's one content repair and
+the two-batch ceiling stay unchanged. Regression:
+`editorial-source-table-repair.test.ts`.
