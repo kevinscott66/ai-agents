@@ -5,7 +5,7 @@
 After the live catalog and exact original @delabsru messages pass the existing
 week/project/source gate, `weekly-editorial.ts` gives at most24 accepted items to
 the existing inference-only Codex adapter. The copy role chooses3–6 distinct
-projects (up to2 guides and4 news items), orders them for the audience and writes a
+projects, orders them for the audience and writes a
 short factual headline and35–240 character summaries. The full accepted article
 lead remains evidence; a generic first sentence is not the only input.
 
@@ -13,6 +13,15 @@ The model returns numeric input indices and plain copy. Code owns project labels
 URLs, week dates, footer and custom emoji. Schema, copy residue, numbers, duplicate
 projects, format and caption limits are checked before a separate QA-role call
 checks every claim against the accepted article evidence and original messages.
+The review receives only selected entries, each bound to its exact catalog index,
+original source URL/message ID, accepted facts and original message. Unselected
+posts, including another campaign of the same project, cannot supply evidence for
+a different CTA.
+The writer receives accepted article facts, not raw Telegram text. Historical
+originals are supplied only to the reviewer to check event/campaign relevance of
+the bound CTA. A detail absent from an abbreviated original is not a factual
+contradiction; unverified claims in that original cannot replace accepted facts.
+The verdict checks the proposed headline/summary, not every unused evidence field.
 Only an explicit supported verdict with no findings admits the rewrite. One
 repair may use the complete rejected draft; persistent failure produces no queue
 entry or unreviewed fallback. Both calls have no tools through the existing
@@ -31,6 +40,12 @@ closed before model work. Existing Sunday timing, target, pending lock, delivery
 receipts, preview/final emoji builder and Telegram-only weekly policy remain.
 Legacy weekly format2 and already queued text remain readable. A manually edited
 test example is not a delivery receipt for the scheduled Sunday slot.
+
+News/guide balance is an editorial preference, not a blocking quota. The source
+contract requires3–6 distinct projects with verified original links; it allows
+five news and one guide, all news, or another valid mix. The earlier reference
+formatter also filled remaining slots from either category. A category count
+must not reject an otherwise valid roundup before its independent factual review.
 
 The daily channel publisher is separate from the site editor. It uses the existing
 pinned Codex subscription adapter in `lib/codex-editorial.ts`; no Claude runtime or

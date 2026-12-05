@@ -55,6 +55,24 @@ test('source absence and inference failure cannot produce an edition',async()=>{
  let calls=0;await expect(writeWeeklyEdition(items,[],from,to,async()=>{calls++;return'';})).rejects.toThrow('Missing weekly source');expect(calls).toBe(0);
  await expect(writeWeeklyEdition(items,posts,from,to,async()=>{throw Error('Codex unavailable');})).rejects.toThrow('Codex unavailable');
 });
+test('factual review binds each CTA to its own selected source and excludes other campaigns',async()=>{
+ const other={...items[1],sourcePostId:999,url:'https://t.me/delabsru/999',evidence:'ДРУГОЙ_СЕЗОН: другая программа Kenomic и её награда.'};
+ const pool=[...items,other],originals=[...posts,{id:999,date:other.date/1000,message:other.evidence}];
+ const result=await writeWeeklyEdition(pool,originals,from,to,async(system,prompt,stage)=>{
+  if(stage==='write')return JSON.stringify(good());
+  const review=JSON.parse(prompt);expect(review.sources).toBeUndefined();expect(review.entries).toHaveLength(3);expect(prompt).not.toContain('ДРУГОЙ_СЕЗОН');
+  for(const entry of review.entries){expect(entry.sourceUrl).toBe(items[entry.id].url);expect(entry.sourcePostId).toBe(items[entry.id].sourcePostId);expect(entry.facts).toBe(items[entry.id].evidence);expect(entry.original).toBe(posts.find(p=>p.id===entry.sourcePostId)!.message);}
+  return pass;
+ });expect(result.sourceIndices).toEqual([0,1,2]);
+});
+test('writer sees verified facts only; raw originals are reserved for link relevance review',async()=>{
+ const originals=posts.map((x,i)=>i?x:{...x,message:x.message+' RAW_UNVERIFIED_PROMISE: получим награду.'});
+ await writeWeeklyEdition(items,originals,from,to,async(system,prompt,stage)=>{
+  const data=JSON.parse(prompt);
+  if(stage==='write'){expect(prompt).not.toContain('RAW_UNVERIFIED_PROMISE');expect(data.sources.every(x=>!('original'in x))).toBe(true);expect(system).toContain('только из его facts');return JSON.stringify(good());}
+  expect(data.entries[0].original).toContain('RAW_UNVERIFIED_PROMISE');expect(data.entries[0].facts).not.toContain('RAW_UNVERIFIED_PROMISE');expect(system).toContain('единственный источник утверждений summary');expect(system).toContain('Отсутствие подробности в original не опровергает facts');return pass;
+ });
+});
 test('model copy cannot hide a reward condition in spoiler, code or other Markdown entities',()=>{
  for(const marked of ['||Токен не обещан.||','`Токен не обещан.`','__Токен не обещан.__','_Токен не обещан._','~~Токен не обещан.~~']){
   const draft=good();draft.entries[1].summary='В тестнете начисляют поинты за работу с Keni. '+marked;
@@ -73,9 +91,17 @@ test('unclosed formatting cannot pair across project boundaries and consume orig
 test('malformed factual verdict does not count as approval',async()=>{
  for(const review of [{supported:'true',issues:[]},{supported:true,issues:['Потерян срок']},{supported:true,issues:[],send:true}])await expect(writeWeeklyEdition(items,posts,from,to,async(_s,_p,stage)=>stage==='write'?JSON.stringify(good()):JSON.stringify(review))).rejects.toThrow();
 });
-test('repair receives actual category counts and missing headline project together',()=>{
- const pool=[...items,...[0,1,2].map(i=>({...items[0],title:'News'+i}))];const draft={headline:'Запуск нового продукта и программы для авторов',entries:pool.map((_x,id)=>({id,summary:'Открыта программа для авторов образовательных материалов.'}))};
- try{weeklyEditionFromResponse(pool,JSON.stringify(draft),from,to);throw Error('Expected rejection');}catch(error){expect((error as Error).message).toContain('1 guides and 5 news');expect((error as Error).message).toContain('Guide indices: 1');expect((error as Error).message).toContain('headline must name');}
+test('five news and one guide reach factual review rather than an invented category quota',async()=>{
+ const pool=[...items,...[0,1,2].map(i=>({...items[0],title:'News'+i}))];const draft={headline:good().headline,entries:pool.map((_x,id)=>({id,summary:'Открыта программа для авторов образовательных материалов.'}))};
+ expect(weeklyEditionFromResponse(pool,JSON.stringify(draft),from,to).items).toHaveLength(6);
+ const originals=pool.map(x=>({id:x.sourcePostId,date:x.date/1000,message:x.evidence}));const calls:string[]=[];
+ const edition=await writeWeeklyEdition(pool,originals,from,to,async(_s,_p,stage)=>{calls.push(stage);return stage==='write'?JSON.stringify(draft):pass;});expect(calls).toEqual(['write','review']);expect(edition.items.filter(x=>x.guide)).toHaveLength(1);
+ await expect(writeWeeklyEdition(pool,originals,from,to,async(_s,_p,stage)=>stage==='write'?JSON.stringify(draft):JSON.stringify({supported:false,issues:['Условие программы не подтверждено']}))).rejects.toThrow('fact review rejected');
+});
+test('the original three-to-six project contract supports all-news and all-guide weeks',()=>{
+ const pool=items.map(x=>({...x,guide:false}));expect(weeklyEditionFromResponse(pool,JSON.stringify(good()),from,to).items).toHaveLength(3);
+ expect(weeklyEditionFromResponse(pool.map(x=>({...x,guide:true})),JSON.stringify(good()),from,to).items).toHaveLength(3);
+ expect(()=>weeklyEditionFromResponse(items,JSON.stringify({...good(),headline:'Запуск нового продукта и программы для авторов'}),from,to)).toThrow('headline must name');
 });
 test('weekly inference drop-in supplies existing auth and writable model lock under the strict sandbox',()=>{
  const conf=readFileSync(new URL('../../deploy/systemd/delabs-weekly-draft.service.d/90-codex-inference.conf',import.meta.url),'utf8');

@@ -205,3 +205,22 @@ Weekly recap CTAs point to the exact original @delabsru message, independently o
 Before preparing a recap, the userbot resolves the public username and verifies its fixed source-channel ID, then reads the actual messages. Deleted/empty posts, mismatched projects and messages outside the Moscow week are excluded. API/Telegram failures stop preparation without replacing pending work. Existing Sunday19:30/19:45 preparation,20:00 delivery, expiry, locks, target switch and receipts are unchanged. Weekly policy2 validates its3–6 Telegram CTAs before publication; legacy policy1 remains readable.
 
 The formatter uses short project blocks without the generic reminder. Custom `⏺️`/`⏺` source markers share the original animated document ID, and the same emoji builder runs for preview and final publication. Existing source CTA/footer entities are retained, including the original static custom footer emoji; preserving animated markers is not a claim that every source emoji is animated. These changes do not switch daily digest article links or create weekly articles on the site.
+
+## Actionable daily source and format recovery
+
+Independence failures retain their exact admission predicate. Private factual
+feedback identifies missing official-author or cross-checked-claims flags,
+insufficient normalized owners, unread or mismatched source URLs and malformed
+source records. At most four record-level details plus four aggregate reasons
+are emitted. A false/missing/string boolean is never promoted to success; an
+invalid extra record still rejects even when two other valid owners exist.
+
+The checker copies exact input source URLs into its evidence records after
+reading any redirect destination and explains false flags with a concrete claim
+or missing authorship chain. The news writer starts from facts corroborated by
+both independent owners, omits optional unsupported details and retains material
+participation restrictions. Format feedback carries measured title/summary/body
+lengths and paragraph count, including visible lengths without Markdown. None of
+these diagnostics enters reader copy. Existing event/freshness/novelty checks,
+the one repair per research batch, two-batch ceiling and three-to-four-project
+publication contract are unchanged. Regression: `daily-source-recovery.test.ts`.
