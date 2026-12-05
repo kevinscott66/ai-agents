@@ -1,0 +1,207 @@
+# DeLabs editorial boundaries
+
+The website's documentation owns the publication contract:
+[publication gate](../../delabs-newyear-2026/docs/publication-gate.md) and
+[autonomous maintenance](../../delabs-newyear-2026/docs/freshness-automation.md).
+Operational paths, live versions, backups and trial results stay in private ops.
+
+`agent/lib/activity-revision.mjs` and the website's
+`scripts/lib/activity-revision.mjs` must remain byte-identical. Their shared
+`ACTIVITY_STATUSES` defines accepted proposal values. Only the explicit retained
+human closure label «Заявленный срок истёк» has a lossless compatibility projection
+to «Завершено». Unknown human labels defer with an actionable diagnostic; human
+ownership cannot be overwritten by the model. The final projected guide still
+passes style, campaign and factual checks. Apply the paired website projection
+before installing the editor.
+
+The daily draft allows one edition-wide repair call. `dailyFactFeedback` retains
+each blocking claim, issue, location and source in bounded JSON, rather than a
+truncated concatenation of issue strings. Source links are cleaned before matching
+a repaired story to its rejected topic. This does not allow unrelated stories,
+skip final verification or add inference calls. The initial search must establish
+fresh dates and independent source owners before writing, distinguish future
+announcements from completed launches and keep material financial risks.
+
+Regression coverage: `activity-publication.test.ts`,
+`daily-codex-research.test.ts`, `daily-draft-turn-budget.test.ts` and
+`editorial-retry-sources.test.ts`. The latter mocks unrelated baseline page reads
+so its retry-evidence scenario cannot depend on a real example domain's network
+latency. These isolated tests never publish a Telegram message or change live data.
+
+## Guide format and humanizer
+
+`agent/lib/humanizer-catalog.json` owns 200 contextual editorial checks in 20
+sections, with source provenance. The pinned source is `blader/humanizer` 4.0.0,
+commit `a32f24407364c74c812b43c15926d638bee1e072`, based in part on
+[Wikipedia's observations](https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing).
+The 200 checks are original editorial adaptations, not 200 empirically validated
+AI indicators. The cited research abstract supports contextual variation, not an
+AI probability score. Quotes, code, proper names, useful caveats and brand emoji
+remain intact. Neither punctuation nor isolated words establish authorship.
+
+`humanizer-policy.ts` includes the full checklist in the existing shared writing
+policy for site articles, site guides, daily digests and Telegram guide research.
+The writer returns only the final structured draft; no separate model pass or
+public audit report is added. Normal independent factual verification still runs
+on the rendered text after editing. Only unambiguous internal report tokens are
+new hard failures; contextual advice is not a blanket regex ban.
+
+Guide research uses its own genre policy, not the daily-news length/project rules.
+Its format follows @delabsru posts 3207/3205/3203: short invitation, project
+explanation, numbered actions in the first-person plural and concise details.
+`steps[].linkText` is an optional exact substring for a guarded inline link;
+`hashtags` holds up to six unique Unicode tags without `#`. Repeated destinations
+are linked once. Unknown reward/funding/time/deadline fields stay omitted rather
+than becoming zero, N/A or a guarantee. Transaction, signature, wallet and capital
+requirements remain in the instructions and structured risk metadata.
+
+Guide format version 2 renders this structure. The publisher explicitly retains
+version 1 rendering for pending previews created before the upgrade; preview and
+published caption must match. Unknown format versions fail closed. Telegram custom
+emoji conversion and the canonical footer are unchanged. Weekly posts remain
+Telegram-only and assemble verified content without another prose-rewrite pass.
+
+Regression coverage: `humanizer-policy.test.ts`, `editorial-style.test.ts`,
+`scheduled-channel-formats.test.ts` and `channel-publication-window.test.ts`.
+
+Guide risk validation distinguishes performing a transaction from inspecting its
+hash or preparing nonce data before a later transaction. Wallet signatures,
+transaction submission and real-capital funding still require explicit metadata;
+Russian forms of account funding are recognized consistently. The existing final
+source/risk checks and fail-closed publication gates are unchanged.
+
+An isolated format-repair attempt receives its previous full draft as untrusted
+data (up to 6000 characters), together with the actual errors. Oversized drafts
+are omitted rather than truncated into malformed JSON. This prevents a step-number
+error without context from causing an unrelated new search. The normal research
+budget remains two attempts, and no new publication slot or inference pass is added.
+
+## Explicit verification genre
+
+`Checkable.verificationProfile` defaults to `news`. The Telegram guide caller opts
+into `guide` alongside `requireActivity` and `requireIndependentSources`. A guide
+profile without either gate, or combined with a news event/freshness window, fails
+closed. News checks retain the existing per-claim two-owner and fresh-event rules.
+
+For guides, two opened independent owners corroborate the project and its actual
+participation program/network. Promised monetary rewards and prize amounts still
+need independent corroboration. Current operational steps, network parameters,
+fees and eligibility are checked against the program's or service's authoritative
+current conditions; another publication need not repeat every button. Author safety
+advice is not falsely treated as an attributed news claim. Contradictions, unsupported
+actions and missing material restrictions still block publication.
+
+Guide novelty compares actual programs/instructions rather than requiring a news
+launch. A prior news article does not itself constitute a prior guide. Untyped
+history cannot be guessed to be news or discarded: if novelty depends on that guess,
+it must fail. Optional prior-publication kind/URL metadata preserves evidence from
+the actual catalog. Guide novelty uses separate `guide_novel` / `guide_novelty_evidence_url` fields;
+news retains `event_novel` / `novelty_evidence_url`. There is no fallback between
+them. The exact opened-owner, official-author, activity and novelty URL bindings
+remain mandatory. The model still must return all required booleans;
+no success is inferred from silence. Regression: `guide-verification-profile.test.ts`.
+
+
+## Concise guides and bounded preparation recovery
+
+The guide writer aims for roughly 1000–1400 visible characters including the
+footer, with three to five complete steps. Existing guides are shortened lightly
+(about 10–15%), rather than reduced to teasers. A condition is stated once where
+it helps the reader: test-asset value in costs, point properties in rewards.
+Wallet connections, signatures, transactions and real-capital risks remain explicit.
+These are writing targets; the existing renderer/schema limits and version-1
+pending compatibility and the preview/publication cover label are unchanged.
+
+News writing preserves the source's date precision and avoids unsupported negative
+claims inferred from silence. Optional single-source numbers are omitted instead
+of expanded into claims that cannot pass the unchanged news verifier. Writing
+length targets have margin above the existing minimum; factual gates are not relaxed.
+
+Preparation timers have one bounded recovery run before the unchanged Moscow
+publication times: digest 08:00/09:00 → 10:00, guide 15:00/16:00 → 17:00,
+Sunday roundup 19:30/19:45 → 20:00. They invoke the same service and existing
+shared locks, not parallel workers. Ready pending work is reused and delivered
+slots are not regenerated. Guide reuse requires the exact format, target channel
+and complete publication window; another pending slot remains protected. Recovery
+can retry a failed preparation, but cannot guarantee enough verifiable material
+or bypass expiry, duplicates or factual checks. Weekly content remains Telegram-only.
+
+Regression: `publication-recovery.test.ts` invokes the actual guide CLI with a
+fixed clock, no model credentials and a fixture pending file; it verifies a ready
+slot performs no research/write and another slot is not overwritten. Window,
+receipt, concurrency and scheduled-format tests cover the existing publication gates.
+
+
+## Verified story selection identity
+
+Daily edition review returns an exact verified `title`, not a mutable array index.
+Each title resolves to exactly one candidate; duplicate or unknown titles fail closed.
+The project label must occur literally as a bounded name in that candidate's title
+or lead. Label matching is an integrity guard, not proof of canonical ownership;
+the independent source verification and distinct-project gate still apply.
+Selection only orders existing checked text and never replaces its factual claims.
+
+One malformed or mismatched selection can receive one bounded format-only repair
+for the whole edition, against the same verified pool. There are still at most two
+research batches. Authentication, quota and transport failures do not become retry
+loops; invalid second selections stop publication. Oversized prior outputs are omitted
+from feedback. Regression: `agent/tests/autonomous-digest.test.ts` reproduces the
+Solana/Coinbase/Metaplanet position-label mismatch and checks punctuation, exact title
+uniqueness, project boundaries, unchanged claims and the repair budget.
+
+
+## Website links in autonomous digest policy2
+
+New daily editions publish their full independently checked articles to the website
+before sending a Telegram preview. The shared store contract is owned by
+`../../delabs-newyear-2026/scripts/lib/channel-articles.mjs`; the agent copy must be
+byte-identical to the installed website validator before writing. The model decoder
+ignores supplied site IDs/receipts. Only the normal independent, fresh-event checker
+can produce the bound `siteReview`; 3–4 projects, novelty and factual gates remain.
+
+The agent atomically appends immutable records in the dedicated channel-publication
+store while holding the existing daily draft/research locks. It cannot change the
+root-owned reader or human journal. A paired root path/oneshot performs only the
+normal index build, with no external provider fetches. Retries reuse stable content
+IDs and the first publication time. Corruption does not become an empty archive.
+
+Each Telegram item renders one «Подробнее →» URL on delabs.space. Primary source
+links remain in the full article. There is no generic-section, external-source or
+invented-page fallback. Readiness requires a200 HTML page, matching H1 and canonical
+without redirects, with bounded response size and timeout. The edition-wide700-second
+wait accounts for the shared index lock and is clamped to the original slot deadline.
+The publisher checks pages again before its ambiguous-send marker. Failed readiness
+therefore remains safely retryable, while a possibly delivered post is not repeated.
+
+Policy1 previews remain readable unchanged but cannot publish autonomously under
+policy2; unknown policy versions fail closed. Guide and weekly rendering, original
+emoji/footer, independent checks and Moscow10/17/Sunday20 schedules are unchanged.
+Unit tests cannot activate the live site writer. Paired activation/rollback is recorded
+in private ops and requires new exact-commit authorization.
+
+
+### Bounded guide preparation and typed history
+
+Guide preparation retains publication kind and original URL in its novelty context;
+recognized guide captions remain guides, unsupported message shapes stay unknown.
+An exact earlier title, then related guides/unknown records, receive priority before
+news within the twelve-row checker budget. This does not exempt known guides from
+novelty checks or treat current availability as a new launch.
+
+Two factual candidates and at most one edition-wide formatting repair have separate
+budgets (maximum three writer calls and two independent verdicts). Formatting repair
+cannot publish a guide without the normal activity/source/reward/novelty checks.
+Writer/checker service failures stop rather than becoming content-repair prompts.
+Bounded draft and verdict diagnostics remain in the private drafts directory,
+`guide-attempts-YYYY-MM-DD.json`, capped at eight records. They never enter reader copy.
+The shared `reader-copy.mjs` rejects objective drafting residue; ordinary uncertainty,
+source attribution, quoted examples and URLs remain valid. Prompt advice also removes
+redundant narration of the editorial process without dropping source links or facts.
+
+## Weekly Telegram originals (policy2)
+
+Weekly recap CTAs point to the exact original @delabsru message, independently of the test/main publication destination. The public catalog carries optional original `sourceUrl` and primary `project`, while `href` remains the site route. Items without a canonical Telegram message reference are omitted; there is no website fallback or generated message ID. Multiple projects from one real digest may share its message URL, but one project occupies at most one recap slot.
+
+Before preparing a recap, the userbot resolves the public username and verifies its fixed source-channel ID, then reads the actual messages. Deleted/empty posts, mismatched projects and messages outside the Moscow week are excluded. API/Telegram failures stop preparation without replacing pending work. Existing Sunday19:30/19:45 preparation,20:00 delivery, expiry, locks, target switch and receipts are unchanged. Weekly policy2 validates its3–6 Telegram CTAs before publication; legacy policy1 remains readable.
+
+The formatter uses short project blocks without the generic reminder. Custom `⏺️`/`⏺` source markers share the original animated document ID, and the same emoji builder runs for preview and final publication. Existing source CTA/footer entities are retained, including the original static custom footer emoji; preserving animated markers is not a claim that every source emoji is animated. These changes do not switch daily digest article links or create weekly articles on the site.
