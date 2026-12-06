@@ -86,7 +86,7 @@ function harness(options:Options={}){
  };
  let bundles:any[]=[];
  const ask=async(_system:string,prompt:string,researchOptions?:import('../lib/codex-editorial.ts').ResearchOptions)=>{
-  if(prompt.startsWith('Найди до ЧЕТЫРЁХ')){discovery++;events.push('discovery');return JSON.stringify({candidates:options.authority?[{...proposal(),authorshipSources:[{sourceUrl:proposal().items[0].url,url:'https://example.com/author'}]}]:options.four?['Alpha','Beta','Gamma','Delta'].map(p=>proposal(p)):options.two?[proposal(),proposal('Beta')]:[proposal()]});}
+  if(prompt.startsWith('Найди до ЧЕТЫРЁХ')){const schema=researchOptions!.outputSchema as any;expect(schema.properties.candidates.maxItems).toBe(4);expect(schema.properties.candidates.items.properties.items.items.properties.text.maxLength).toBe(200);discovery++;events.push('discovery');return JSON.stringify({candidates:options.authority?[{...proposal(),authorshipSources:[{sourceUrl:proposal().items[0].url,url:'https://example.com/author'}]}]:options.four?['Alpha','Beta','Gamma','Delta'].map(p=>proposal(p)):options.two?[proposal(),proposal('Beta')]:[proposal()]});}
   if(prompt.startsWith('Напиши первые')){
    expect(researchOptions?.webSearch).toBe('disabled');expect(researchOptions?.outputSchema).toBeDefined();
    expect(_system).toContain('не открывай веб');expect(_system).not.toContain('До написания открой');expect(_system).toContain('body350–1200');expect(_system).not.toContain('body650–1100');
@@ -248,4 +248,9 @@ test('private authority hints reach actual captured and fresh final checks and s
 
 test('authorship metadata stays bound when normal source cleaning removes only tracking',async()=>{
  const{sourceProposals}=await import('../lib/daily-source-first.ts');const p=proposal();const tracked=p.items[0].url+'?ref=tracking';const raw={...p,items:[{...p.items[0],url:tracked},p.items[1]],authorshipSources:[{sourceUrl:tracked,url:'https://example.com/author'}]};const parsed=sourceProposals(JSON.stringify({candidates:[raw]}));expect(parsed[0].authorshipSources?.[0].sourceUrl).toBe(parsed[0].items[0].url);
+});
+
+test('closed discovery contract prevents source-label overflow without weakening local source validation',async()=>{
+ const{sourceDiscoverySchema,sourceProposals}=await import('../lib/daily-source-first.ts');const schema=sourceDiscoverySchema();expect(schema.additionalProperties).toBe(false);const row=schema.properties.candidates.items;expect(row.required).toEqual(['title','date','items','authorshipSources']);expect(row.additionalProperties).toBe(false);expect(row.properties.items.items.additionalProperties).toBe(false);expect(row.properties.items.items.properties.text.maxLength).toBe(200);expect(row.properties.authorshipSources.items.additionalProperties).toBe(false);
+ const p=proposal();for(const extra of [{...p,items:[{...p.items[0],text:'x'.repeat(267)},p.items[1]]},{...p,items:[{...p.items[0],url:'javascript:alert(1)'},p.items[1]]},{...p,authorshipSources:[{sourceUrl:'https://foreign.example/',url:'https://example.com/author'}]}])expect(()=>sourceProposals(JSON.stringify({candidates:[extra]}))).toThrow();expect(sourceProposals(JSON.stringify({candidates:[{...p,authorshipSources:[]}]}))).toHaveLength(1);
 });

@@ -568,3 +568,15 @@ the schema cannot replace duplicate/required-ID, source, numeric or semantic
 checks. Both the first author and field-only correction disable hosted web search
 and reject a web-search event. The independent factual reviewer retains research
 capability and must still approve the final current copy.
+
+The initial discovery response also uses a closed bounded schema matching the
+local parser, including the200-character source-label limit. Labels are
+transport metadata, not article copy or factual approval. Local URL/source
+association/date and all later factual checks remain authoritative.
+
+Editorial research requests use an isolated process group for the CLI launcher and
+its native child. The existing four-minute request timeout, invalid event, or
+output limit terminates that request's entire group and rejects promptly without
+waiting for a descendant to close inherited pipes. The shared inference runtime
+and provider/model/time budgets remain unchanged. Descendant-process regression
+checks cover a launcher that exits while its child retains stdout/stderr.
