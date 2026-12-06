@@ -1,3 +1,4 @@
+import{authorityRequests}from'./editorial-authority.ts';
 /** Derived, unpublished news only. Caller owns the existing draft/research lock.
  * Every loaded candidate must receive a fresh independent check before selection. */
 import{lstatSync,readFileSync,mkdirSync,writeFileSync,renameSync,unlinkSync,existsSync,openSync,closeSync,fsyncSync}from'node:fs';
@@ -15,7 +16,7 @@ export class CandidateCacheError extends Error{}
 const day=(s:unknown):s is string=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;
 export function cacheableCandidate(value:unknown,now:number):value is DraftArticle{
  try{
-  const a=value as DraftArticle,r=a?.siteReview,at=Date.parse(r?.checkedAt??'');
+  const a=value as DraftArticle;authorityRequests(a?.authorshipSources,a?.items??[]);const r=a?.siteReview,at=Date.parse(r?.checkedAt??'');
   return !!a&&!a.siteId&&day(a.date)&&a.date>=new Date(now-DAY_MS).toISOString().slice(0,10)&&a.date<=new Date(now).toISOString().slice(0,10)&&
    (a.emoji===undefined||(typeof a.emoji==='string'&&a.emoji.length<=16))&&typeof a.title==='string'&&typeof a.summary==='string'&&typeof a.body==='string'&&Array.isArray(a.items)&&a.items.length>=2&&a.items.length<=4&&
    a.items.every(s=>typeof s?.text==='string'&&s.text.length<=1000&&typeof s.url==='string'&&s.url.length<=2048&&!blockedFetchReason(s.url))&&
@@ -26,7 +27,7 @@ export function cacheableCandidate(value:unknown,now:number):value is DraftArtic
 const sourceKey=(a:DraftArticle)=>{const u=new URL(a.items[0].url);u.hash='';return u.href;};
 function copy(a:DraftArticle):DraftArticle{
  return{title:a.title,date:a.date,summary:a.summary,body:a.body,items:a.items.map(s=>({text:s.text,url:s.url})),sourceCount:a.items.length,
-  ...(a.emoji?{emoji:a.emoji}:{}),siteReview:{version:1,hash:a.siteReview!.hash,checkedAt:a.siteReview!.checkedAt,opened:a.siteReview!.opened,independent:true,freshEvent:true}};
+  ...(a.authorshipSources?.length?{authorshipSources:authorityRequests(a.authorshipSources,a.items)}:{}),...(a.emoji?{emoji:a.emoji}:{}),siteReview:{version:1,hash:a.siteReview!.hash,checkedAt:a.siteReview!.checkedAt,opened:a.siteReview!.opened,independent:true,freshEvent:true}};
 }
 /** Malformed derived state is preserved privately once, then starts empty; never a publication receipt. */
 export function loadCandidates(path:string,now=Date.now()):DraftArticle[]{

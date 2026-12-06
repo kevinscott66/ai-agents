@@ -2,8 +2,9 @@
 import {createHash,randomUUID} from 'node:crypto';
 import {MINUTE_MS} from './time-constants.ts';
 import type {ReadSource} from './fact-check.ts';
+import{authorityRequests,type AuthorityRecord}from'./editorial-authority.ts';
 
-export type SourceCapture={readonly key:string;readonly observedAt:string;readonly records:ReadSource[];readonly passages:{id:string;url:string;text:string}[]};
+export type SourceCapture={readonly key:string;readonly observedAt:string;readonly records:ReadSource[];readonly authorityRecords:AuthorityRecord[];readonly passages:{id:string;url:string;text:string}[]};
 export class SourceEvidenceError extends Error {
  constructor(readonly code:string){super('Source evidence rejected ['+code+']');this.name='SourceEvidenceError';}
 }
@@ -56,7 +57,7 @@ function chunks(text:string):string[]{
 }
 
 /** Internal factory only: its existence does not establish source authorship or entailment. */
-export function createSourceCapture(items:{url:string}[],read:ReadSource[],now=Date.now()):SourceCapture {
+export function createSourceCapture(items:{url:string}[],read:ReadSource[],now=Date.now(),authority:AuthorityRecord[]=[]):SourceCapture {
  const urls=itemUrls(items);if(!Number.isFinite(now)||!Array.isArray(read))return reject('invalid_capture');
  let observedAt:string;try{observedAt=new Date(now).toISOString();}catch{return reject('invalid_capture');}
  const records:ReadSource[]=[],seen=new Map<string,string>();
@@ -66,16 +67,28 @@ export function createSourceCapture(items:{url:string}[],read:ReadSource[],now=D
   if(old!==undefined){if(old!==value)return reject('changed_binding');continue;}
   seen.set(record.url,value);records.push(record);
  }
- const key=sha({nonce:randomUUID(),urls,observedAt,records});
+ if(!Array.isArray(authority)||authority.length>4)return reject('invalid_authority_capture');
+ const requests=authorityRequests(authority.map(r=>({sourceUrl:r.sourceUrl,url:r.url})),items);
+ const authorityRecords=authority.map((r,i)=>{
+  if(!exactKeys(r,['sourceUrl','url','text'])||r.url!==requests[i].url||typeof r.text!=='string'||!r.text.isWellFormed()||r.text.length>85000||urls.includes(r.url))return reject('invalid_authority_capture');
+  return{sourceUrl:r.sourceUrl,url:r.url,text:r.text};
+ });
+ const key=sha({nonce:randomUUID(),urls,observedAt,records,authorityRecords});
  const passages=records.flatMap(r=>chunks(normalized(stripped(r.text))).map((text,index)=>({id:'passage-'+sha([key,r.url,index,text]).slice(0,24),url:r.url,text})));
  for(const r of records){if(r.media){r.media.forEach(Object.freeze);Object.freeze(r.media);}Object.freeze(r);}
  passages.forEach(Object.freeze);Object.freeze(records);Object.freeze(passages);
- const capture=Object.freeze({key,observedAt,records,passages});
+ authorityRecords.forEach(Object.freeze);Object.freeze(authorityRecords);
+ const capture=Object.freeze({key,observedAt,records,passages,authorityRecords});
  trusted.add(capture);bindings.set(capture,{urls:Object.freeze([...urls]),at:now});return capture;
 }
 /** Return isolated full records only for the current subset, preserving the original primary URL. */
 export function captureRecords(capture:SourceCapture,items:{url:string}[],now=Date.now()):ReadSource[]{
  check(capture,items,now);const urls=new Set(items.map(x=>x.url));return capture.records.filter(r=>urls.has(r.url)).map(copyRecord);
+}
+/** Authorship pages never become story records, passages or event/source IDs. */
+export function captureAuthorityRecords(capture:SourceCapture,items:{url:string}[],now=Date.now()):AuthorityRecord[]{
+ check(capture,items,now);const urls=new Set(items.map(x=>x.url));
+ return capture.authorityRecords.filter(r=>urls.has(r.sourceUrl)).map(r=>({...r}));
 }
 /** Remaining lifetime of the original observation; never renews its timestamp or trust. */
 export function captureRemainingMs(capture:SourceCapture,items:{url:string}[],now=Date.now()):number{

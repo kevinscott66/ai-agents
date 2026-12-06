@@ -544,3 +544,27 @@ independent `event_identity_preserved` plus every original condition mapping. A
 second refusal stops the candidate; no additional correction or final factual
 prose retry is introduced. This fixes unsupported internal-team specificity without
 a company-specific rewrite or weakening the published-claim acceptance policy.
+
+### Authorship-page observations and the first author contract
+
+Daily discovery may provide up to four untrusted `{sourceUrl,url}` authorship-page
+hints bound to its actual story URLs. The controller reads at most four unique
+public HTTPS pages through the existing guarded transport. In this mode only200
+responses contribute evidence, and external DOM anchors are prioritised over
+navigation within the same32-link limit. Scripts, hidden templates and data-href
+attributes do not create observed links. No JavaScript runs.
+
+These observations occupy a separate immutable `authorityRecords` namespace in
+the short-lived source capture. They do not enter story records, passages, source
+IDs, event dates or independent-source counts. The source observation timestamp is
+fixed before the additional reads so they cannot renew the story lifetime. Raw
+requested URLs are private hints retained in the unpublished candidate cache,
+validated again and freshly read by the final checker. They are never ownership
+approval and are excluded from published site records and channel copy.
+
+The first author response uses a closed per-bundle schema with exact repair-key
+and known fact-ID enums. Canonical evidence validation happens before schema use;
+the schema cannot replace duplicate/required-ID, source, numeric or semantic
+checks. Both the first author and field-only correction disable hosted web search
+and reject a web-search event. The independent factual reviewer retains research
+capability and must still approve the final current copy.

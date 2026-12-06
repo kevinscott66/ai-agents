@@ -45,12 +45,13 @@ function anchorHref(attrs: string): string | null {
 /** Evidence text, not a sanitizer or an authorship verdict. Icon-only anchors matter:
  * plain text extraction otherwise loses the site's official social-account link.
  * Links are quoted as untrusted page data, never followed by this extractor. */
-export function editorialPageText(html: string, base: string): string {
+export function editorialPageText(html: string, base: string, identityLinksFirst=false): string {
   if (html.length > MAX_HTML) return '';
   const rawText = new Set(['script','style','title','textarea','iframe','xmp','noembed','noframes','plaintext']);
   const omitted = new Set([...rawText,'template','noscript','svg','math']);
   const stack: string[] = [], parts: string[] = [];
   const links = new Set<string>();
+  const externalLinks=new Set<string>();
   let cursor = 0;
   // One forward pass. An unterminated inert block consumes the suffix once;
   // repeated <script> tags must not cause quadratic backtracking.
@@ -84,11 +85,14 @@ export function editorialPageText(html: string, base: string): string {
     }
     if (close === html.length) break;
     const name = tag[2].toLowerCase(), closing = tag[1] === '/';
-    if (!stack.length && name === 'a' && !closing && links.size < 32) {
+    if (!stack.length && name === 'a' && !closing && (links.size < 32 || identityLinksFirst&&externalLinks.size<32)) {
       const attrs = html.slice(open + tag[0].length, close);
       const raw = anchorHref(attrs);
       const url = raw && raw.length <= 2048 ? httpsUrl(decode(raw), base) : null;
-      if (url) links.add(url);
+      if (url) {
+        if(links.size<32)links.add(url);
+        if(identityLinksFirst&&externalLinks.size<32&&new URL(url).hostname!==new URL(base).hostname)externalLinks.add(url);
+      }
     }
     if (omitted.has(name)) {
       if (closing) { if (stack.at(-1) === name) stack.pop(); }
@@ -98,12 +102,13 @@ export function editorialPageText(html: string, base: string): string {
     cursor = close + 1;
   }
   const text = cutToCodeUnits(decode(parts.join(' ')).replace(/\s+/g, ' ').trim(), 16_000);
-  return text + (links.size ? '\nPage anchor hrefs (untrusted; verify identity and context):\n' + [...links].join('\n') : '');
+  const selected=identityLinksFirst?[...new Set([...externalLinks,...links])].slice(0,32):[...links];
+  return text + (selected.length ? '\nPage anchor hrefs (untrusted; verify identity and context):\n' + selected.join('\n') : '');
 }
 
 /** Two public pages by default, four only for the bound daily-fact contract, through the existing DNS-pinned, size/time-limited
  * transport. A failed page adds no observation and cannot approve publication. */
-export async function readEditorialPages(items: {url: string}[], fetchImpl: typeof fetch = editorialSourceFetch as typeof fetch,limit:2|4=2): Promise<ReadSource[]> {
+export async function readEditorialPages(items: {url: string}[], fetchImpl: typeof fetch = editorialSourceFetch as typeof fetch,limit:2|4=2,identityLinksFirst=false): Promise<ReadSource[]> {
   const originals=new Map<string,string>();
   for(const item of items){const canonical=httpsUrl(item?.url);if(canonical&&!originals.has(canonical))originals.set(canonical,item.url);}
   const urls=[...originals.keys()];
@@ -111,12 +116,12 @@ export async function readEditorialPages(items: {url: string}[], fetchImpl: type
   for (const url of urls.filter(url => !['x.com','twitter.com','www.twitter.com'].includes(new URL(url).hostname)).slice(0, limit===4?4:2)) {
     try {
       const response = await fetchImpl(url, {headers: {'user-agent':'DeLabsSourceReview/1.0'}, signal: AbortSignal.timeout(12_000)});
-      if (!response.ok || !/^text\/(?:html|plain|markdown)\b/i.test(response.headers.get('content-type') ?? '')) continue;
+      if (!response.ok || identityLinksFirst&&response.status!==200 || !/^text\/(?:html|plain|markdown)\b/i.test(response.headers.get('content-type') ?? '')) continue;
       const raw = await response.text();
       if (raw.length > MAX_HTML) continue;
       const base = httpsUrl(response.url || url);
       if (!base) continue;
-      const text = editorialPageText(raw, base);
+      const text = editorialPageText(raw, base,identityLinksFirst);
       if (text.length >= 50) out.push({url:originals.get(url)!, text: 'Fetched URL: ' + base + '\n' + text});
     } catch { /* No evidence on outage, forbidden address or oversized response. */ }
   }

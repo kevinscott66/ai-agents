@@ -110,3 +110,10 @@ test('a valid negative reader review removes stale useful-copy approval from the
   expect(loadCandidates(path,now)).toEqual([]);
  }finally{rmSync(dir,{recursive:true,force:true});}
 });
+
+test('candidate cache retains bounded untrusted authorship URLs for fresh checks without publishing those hints',async()=>{
+ const{channelArticleRecord}=await import('../lib/channel-articles.mjs');const{dir,path}=fixture();try{
+  const a=checkedSiteArticle({...article(),authorshipSources:[{sourceUrl:article().items[0].url,url:'https://alpha.org/author'}]},passed());saveCandidates(path,[a],now);const loaded=loadCandidates(path,now);expect(loaded[0].authorshipSources).toEqual(a.authorshipSources);expect((channelArticleRecord(loaded[0],new Date(now).toISOString())as any).authorshipSources).toBeUndefined();
+  const invalid=JSON.parse(readFileSync(path,'utf8'));invalid.candidates[0].authorshipSources[0].url='https://127.0.0.1/';writeFileSync(path,JSON.stringify(invalid));expect(loadCandidates(path,now)).toEqual([]);
+ }finally{rmSync(dir,{recursive:true,force:true});}
+});
