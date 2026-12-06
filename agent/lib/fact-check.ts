@@ -134,6 +134,10 @@ export interface Checkable {
   /** Review time, never an event, deadline or first-publication date. */
   activityConditionsAsOf?: string;
   date?: string;
+  /** Explicit event day for news; never the first publication timestamp. */
+  eventDate?: string;
+  /** Actual first-publication time from the publishing store, if known. */
+  publishedAt?: string;
   summary?: string;
   /** Тело выпуска или интро активности — что из них есть. */
   body?: string;
@@ -431,6 +435,20 @@ export function linkProblems(statuses: LinkStatus[], read: ReadSource[] = []): F
   return out;
 }
 
+export function factCheckDateContext(c:Pick<Checkable,'date'|'eventDate'|'publishedAt'|'requireActivity'>):string[]{
+ const rows:string[]=[];
+ if(c.eventDate!==undefined){
+  if(typeof c.eventDate!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(c.eventDate)||!Number.isFinite(Date.parse(c.eventDate+'T00:00:00Z'))||new Date(c.eventDate+'T00:00:00Z').toISOString().slice(0,10)!==c.eventDate)throw Error('Invalid event date context');
+  rows.push('Дата описываемого события: '+c.eventDate);
+ }else rows.push(`${c.requireActivity?'Первая публикация гайда':'Дата материала'}: ${String(c.date??'').slice(0,10)||'не указана'}`);
+ if(c.publishedAt!==undefined){
+  if(typeof c.publishedAt!=='string'||!/^\d{4}-\d{2}-\d{2}T/.test(c.publishedAt)||!Number.isFinite(Date.parse(c.publishedAt))||Date.parse(c.publishedAt)>Date.now())throw Error('Invalid first publication context');
+  rows.push('Первая фактическая публикация материала: '+new Date(c.publishedAt).toISOString());
+ }else if(c.eventDate!==undefined)rows.push('Время первой публикации материала отдельно не указано; дата события его не заменяет.');
+ if(c.eventDate!==undefined)rows.push('Источник может быть опубликован после описываемого события. Это само по себе не ошибка хронологии: сопоставляй время источника с фактической публикацией материала, а не с датой события. Не приписывай материалу доступ к источнику до его появления. Не придумывай неизвестные даты.');
+ return rows;
+}
+
 export function factCheckPrompt(c: Checkable, read: ReadSource[] = []): string {
   const text = fullText(c);
   const links = (c.items ?? []).map((it) => `- ${it.text}: ${it.url}`).join("\n") || "- (ссылок нет)";
@@ -441,7 +459,7 @@ export function factCheckPrompt(c: Checkable, read: ReadSource[] = []): string {
     "Проверь материал перед публикацией. Он уйдёт в канал и на сайт без редактора.",
     REWARD_EVIDENCE_POLICY,
     "",
-    `${c.requireActivity ? 'Первая публикация гайда' : 'Дата материала'}: ${String(c.date ?? "").slice(0, 10) || "не указана"}`,
+    ...factCheckDateContext(c),
     c.requireActivity && c.activityConditionsAsOf ? `Дата проверки условий: ${c.activityConditionsAsOf}. Первая публикация не ограничивает дату действующих инструкций. Проверяй итоговый гайд по текущим первоисточникам; не требуй исторического анонса на дату первого размещения, если текст не приписывает ему текущие условия. Это время проверки, не доказательство события, открытости кампании или награды.` : '',
     c.requireActivity ? 'Дата карточки — первая публикация гайда, а не дата всех его условий. Текущие инструкции проверяй по действующим официальным условиям на дату проверки; явно архивный разбор — по датированным условиям той кампании. Нынешние условия нельзя приписывать старой дате, но совпадения с условиями первого анонса не требуется, если текст прямо описывает текущую документацию. Неизвестную дату изменения не придумывай; неясную применимость условий считай блокирующей.' : '',
     c.requireIndependentSources ? (guideProfile ? 'ТЗ гайда: минимум два реально открытых независимых владельца должны подтверждать тот же проект и его программу участия или тестовую сеть, а не только упоминать бренд. Обещанные денежные награды, размеры призового пула и гарантии выплаты требуют двух независимых подтверждений. Операционные шаги, параметры сети, квалификация, комиссии и текущие сроки проверяются по действующим официальным условиям самой программы или используемого сервиса; второе издание не обязано повторять каждую кнопку. Для условия о нулевой денежной стоимости тестовых токенов достаточно прямого официального предупреждения. Безопасные рекомендации автора (не передавать seed, не отправлять реальные активы в тестнет) не являются приписываемыми источнику новостными утверждениями. Не выдумывай действия или безопасность; существенные ограничения не пропускай. При конфликте сравни даты, применимость и авторство источников, не выбирай удобную версию молча. Верни independent_sources:[{url,publisher,owner}] с URL из реально открытых items; связанные домены одного владельца и зеркала одного материала не независимы. Верни all_claims_cross_checked=true только если все утверждения проверены по этим правилам, иначе false с блокирующим замечанием. Первый источник — действующие официальные условия/документация программы; primary_source_official=true только после проверки авторства.' : 'ТЗ канала: каждое существенное утверждение проверь минимум по2 независимым источникам. Официальный блог, документация, аккаунты и домены одного владельца считаются ОДНИМ источником. Несколько зеркал/синдикаций одного материала также ОДИН. Верни independent_sources:[{url,publisher,owner}], где owner — один и тот же нормализованный владелец для связанных изданий; URL должны быть в items и реально прочитаны. Верни all_claims_cross_checked=true только если2 независимых владельца подтверждают факты, числа, даты и ограничения новости; служебная дата выпуска, навигация и футер не являются новостными утверждениями. Иначе false и блокирующее замечание. Первым источником должен быть официальный анонс; верни primary_source_official=true только после проверки его авторства.') : '',

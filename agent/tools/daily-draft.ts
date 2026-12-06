@@ -373,7 +373,7 @@ export async function verifyDailyArticle(article:Checkable,capture?:SourceCaptur
     const reason=await blockedFetchReasonAsync(item.url);
     if (reason) throw new Error('Source URL rejected by public-address policy');
   }
-  return factCheck(article,{capture});
+  return factCheck({...article,eventDate:article.eventDate??article.date},{capture});
 }
 
 /** Preserve the rejected claim and its source: a flattened/truncated issue list loses repair instructions. */

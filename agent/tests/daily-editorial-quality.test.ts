@@ -8,6 +8,16 @@ import padded from'./fixtures/editorial-quality/padded-release.json';
 const facts=[{id:'event',text:'Команда выпустила приложение',event:true},{id:'cost',text:'Комиссия составляет один цент',event:false},{id:'risk',text:'Депозит может быть потерян',event:false}];
 const e={facts}as RepairEvidence;
 const suff=()=>({sufficient:true,reason:'Есть событие, конкретная стоимость и существенный риск.',fact_groups:facts.map(f=>({kind:f.event?'event':'detail',fact_ids:[f.id],reader_value:'Самостоятельная информация для решения читателя.'}))});
+test('jargon feedback is bound to the actual reader field and cannot invent a rewriting reason',()=>{
+ const a={title:'Предложение Monero',summary:'tevador открыл issue в Monero Research Lab.',body:'Предложен новый протокол.'};
+ const issue={field:'summary',kind:'unexplained_jargon',quote:'открыл issue',reason:'Термин разработки не объясняет читателю, что опубликовано предложение.'};
+ const review=parsedReaderCopyIssues({passed:false,issues:[issue]},a);
+ expect(review).toEqual({valid:true,passed:false,issues:[{field:'summary',message:'unexplained_jargon: '+issue.reason}]});
+ for(const change of [{...issue,field:'body'},{...issue,quote:'Несуществующий термин'},{...issue,quote:'issue'},{...issue,kind:'jargon_guess'}])expect(parsedReaderCopyIssues({passed:false,issues:[change]},a).valid).toBe(false);
+ const fixed={...a,summary:'tevador опубликовал предложение в Monero Research Lab.'};
+ expect(parsedReaderCopyIssues({passed:false,issues:[issue]},fixed).valid).toBe(false);
+ expect(parsedReaderCopyIssues({passed:true,issues:[]},fixed)).toEqual({valid:true,passed:true,issues:[]});
+});
 test('actual padded release is rejected as reader metadata despite a factual receipt or enough characters',()=>{
  expect(readerCopyIssues(padded).map(i=>i.field)).toContain('body');expect(readerCopyIssues(padded).map(i=>i.field)).toContain('summary');
  const a={...padded,date:'2026-12-04',items:[{text:'Official',url:'https://example.com/a'},{text:'News',url:'https://example.net/b'}]};expect(dailyAdmissionErrors(a)).toContain('Reader copy narrates source verification instead of the event');
