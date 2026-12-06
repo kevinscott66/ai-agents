@@ -518,3 +518,29 @@ The request timeout, capture lifetime, shared lock and service hard budget are
 unchanged. The larger bounded pool is not a guarantee of completing before a
 budget limit or finding enough fresh substantive news. Actual run duration and
 model calls must be measured, and incomplete editions remain unpublished.
+
+
+When a supplied page identifies a publishing subsidiary but not its claimed
+controlling owner, the captured independent auditor must use its allowed public
+web lookup to check the official corporate chain. It must not infer ownership
+from memory or reject solely because a subsidiary footer does not name its
+parent. Its ownership reason identifies the actual official page and relationship;
+if this cannot be established, verification remains false. These additional reads
+are for authorship/ownership only: they cannot enter the event source IDs,
+passages, fact matrix, freshness evidence or article facts. No event-source or
+factual approval is inherited from verifying a publisher's corporate owner.
+
+### Partial event attribution before prose
+
+A complete negative pre-author matrix can spend the existing single recompilation
+slot when its official event cell is full, an independently owned event cell is
+partial with exact non-material unsupported fragments, every non-event cell is
+full, and material completeness is true. Unsupported/contradicted/unknown event
+cells, whole-event fragments, missing/changed ownership or observations do not
+qualify. This only authorizes research: the rejected event never reaches a writer.
+The same immutable capture and date are retained. The complete new fact set needs
+two full owners per claim, a full official event anchor, usefulness, and explicit
+independent `event_identity_preserved` plus every original condition mapping. A
+second refusal stops the candidate; no additional correction or final factual
+prose retry is introduced. This fixes unsupported internal-team specificity without
+a company-specific rewrite or weakening the published-claim acceptance policy.

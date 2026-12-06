@@ -16,6 +16,15 @@ export const repairSubjectHash=(c:Checkable)=>sha({title:c.title,date:c.date,sum
 const day=(v:unknown):v is string=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v;
 const factId=(f:Omit<RepairFact,'id'>)=>'fact-'+sha(f).slice(0,24);
 const seal=(e:Omit<RepairEvidence,'repairKey'>)=>sha(e);
+/** Punctuation or splitting a wholly unsupported event cannot open research. */
+function wholeEventUnsupported(text:string,fragments:{text:string}[]):boolean{
+ const covered=new Uint8Array(text.length);
+ for(const fragment of fragments){
+  for(let at=text.indexOf(fragment.text);at>=0;at=text.indexOf(fragment.text,at+1))covered.fill(1,at,at+fragment.text.length);
+ }
+ const words=[...text.matchAll(/[\p{L}\p{N}]/gu)];
+ return words.length>0&&words.every(m=>covered[m.index!]===1);
+}
 
 /** A global verdict cannot stand in for one row per exact fact and source snapshot. */
 export function positiveAudit(parsed:Record<string,unknown>,e:RepairEvidence,owners:ReadonlyMap<string,string>,observations:ReadonlyMap<string,{text:string;retrievedAt:string}>,allowRefinement=false):{errors:string[];refined?:RepairEvidence;recollectionEligible?:true}{
@@ -25,8 +34,8 @@ export function positiveAudit(parsed:Record<string,unknown>,e:RepairEvidence,own
  if(seal(value)!==repairKey||!e.facts.every(({id,...f})=>id===factId(f)))return{errors:['Invalid evidence seal']};
  const recoveryAvailable=allowRefinement;
  if(!parsed.material_conditions_complete){errors.push('Missing bound fact/source coverage, event or material conditions');allowRefinement=false;}
- let eventCount=0,eventCoreSupported=true,eventPrimaryFull=false;
- const eventFullOwners=new Set<string>();
+ let eventCount=0,eventCoreSupported=true,eventPrimaryFull=false,nonEventFull=true,eventFragmentsValid=true;
+ const eventFullOwners=new Set<string>(),eventPartialOwners=new Set<string>();
  const seen=new Set<string>(),removable=new Map<string,Set<string>>();let partial=false;
  for(const raw of rows){
   if(!keys(raw,['fact_id','sources'])||typeof raw.fact_id!=='string'||seen.has(raw.fact_id))return{errors:['Unknown or repeated audit fact']};
@@ -41,24 +50,35 @@ export function positiveAudit(parsed:Record<string,unknown>,e:RepairEvidence,own
    if(!['full','partial','unsupported','contradicted','unknown'].includes(s.status)||s.status==='full'&&s.unsupported_fragments.length)return{errors:['Inconsistent source entailment status']};
    if(f.event){
     if(!['full','partial'].includes(s.status))eventCoreSupported=false;
+    if(s.status==='partial'){
+     if(!s.unsupported_fragments.length)eventFragmentsValid=false;
+     eventPartialOwners.add(normalizeOwner(owner??''));
+    }
     if(s.status==='full'){
      const normalizedOwner=normalizeOwner(owner??'');if(!normalizedOwner)eventCoreSupported=false;else eventFullOwners.add(normalizedOwner);
      if(s.url===e.sources[0]?.url)eventPrimaryFull=true;
     }
    }
    if(s.status!=='full'){
+    if(!f.event)nonEventFull=false;
     partial=true;errors.push(f.id+': '+s.url+' '+s.status+' '+s.reason);
     if(s.status!=='partial'||!s.unsupported_fragments.length)allowRefinement=false;
    }
    for(const fragment of s.unsupported_fragments){
     if(!keys(fragment,['text','role'])||typeof fragment.text!=='string'||!fragment.text.trim()||fragment.text.length>300||!f.text.includes(fragment.text)||!['optional_detail','event_core','material_condition'].includes(fragment.role))return{errors:['Invalid unsupported fragment']};
     if(fragment.role!=='optional_detail')allowRefinement=false;
+    if(f.event&&(fragment.role==='material_condition'||normalizeQuote(fragment.text)===normalizeQuote(f.text)))eventFragmentsValid=false;
     fragments.add(fragment.text);
    }
+   if(f.event&&s.status==='partial'&&wholeEventUnsupported(f.text,s.unsupported_fragments))eventFragmentsValid=false;
   }
   if(fragments.size)removable.set(f.id,fragments);
  }
- const negative=()=>({errors,...(recoveryAvailable&&e.parentKey===undefined&&errors.length>0&&day(e.eventDate)&&eventCount===1&&eventCoreSupported&&eventPrimaryFull&&eventFullOwners.size>=2?{recollectionEligible:true as const}:{})});
+ // A partial event never passes. It may spend the existing one-shot research slot
+ // only when the official event is full and every non-event claim is already full.
+ // The new bundle still needs two FULL owners and an independent same-event audit.
+ const partialEventResearch=parsed.material_conditions_complete===true&&nonEventFull&&eventFragmentsValid&&[...eventPartialOwners].some(owner=>owner&&!eventFullOwners.has(owner));
+ const negative=()=>({errors,...(recoveryAvailable&&e.parentKey===undefined&&errors.length>0&&day(e.eventDate)&&eventCount===1&&eventCoreSupported&&eventPrimaryFull&&(eventFullOwners.size>=2||partialEventResearch)?{recollectionEligible:true as const}:{})});
  if(!partial&&!errors.length)return{errors};
  // Malformed refinement feedback cannot open a producer-recollection path either.
  const changes=parsed.fact_refinements;

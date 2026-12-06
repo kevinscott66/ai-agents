@@ -105,3 +105,19 @@ test('literal refinement keeps precedence and can never be combined with a recol
  expect(positiveAudit({...m,material_conditions_complete:false},e,owners,observations,true).refined).toBeUndefined();
  const child=r.refined!;expect(positiveAudit({...matrix(child),material_conditions_complete:false},child,owners,observations,true).recollectionEligible).toBeUndefined();
 });
+
+test('partial event core with a full official anchor can spend research only, keeping every non-event claim full',()=>{
+ const{e,ownerMap,observed}=recollectionFixture();const m={...matrix(e),all_claims_cross_checked:false};
+ for(const cell of m.fact_audit[0].sources.slice(1)){cell.status='partial';cell.unsupported_fragments=[{text:'Qwen',role:'event_core'}];}
+ const result=positiveAudit(m,e,ownerMap,observed,true);expect(result.errors.length).toBe(2);expect(result.recollectionEligible).toBe(true);expect(result.refined).toBeUndefined();expect(m.all_claims_cross_checked).toBe(false);
+ expect(positiveAudit(m,e,ownerMap,observed,false).recollectionEligible).toBeUndefined();
+ for(const mutate of [(x:any)=>x.material_conditions_complete=false,(x:any)=>x.fact_audit[1].sources[1].status='partial',(x:any)=>x.fact_audit[0].sources[0].status='partial',(x:any)=>x.fact_audit[0].sources[1].unsupported_fragments=[],(x:any)=>x.fact_audit[0].sources[1].unsupported_fragments[0].text=e.facts[0].text,(x:any)=>x.fact_audit[0].sources[1].unsupported_fragments[0].role='material_condition',(x:any)=>x.fact_audit[0].sources[1].status='unsupported',(x:any)=>x.fact_audit[0].sources[1].status='contradicted',(x:any)=>x.fact_audit[0].sources[1].status='unknown']){const x=structuredClone(m);mutate(x);const denied=positiveAudit(x,e,ownerMap,observed,true);expect(denied.errors.length).toBeGreaterThan(0);expect(denied.recollectionEligible).toBeUndefined();expect(denied.refined).toBeUndefined();}
+});
+
+test('partial event research rejects a whole unsupported event split into fragments or leaving punctuation only',()=>{
+ const{e,ownerMap,observed}=recollectionFixture();const text=e.facts[0].text,cut=text.indexOf(' ');
+ for(const fragments of [[text.slice(0,-1)],[text.slice(0,cut),text.slice(cut+1)],[text.slice(0,cut+1),text.slice(cut-1)]]){
+  const m=matrix(e);for(const cell of m.fact_audit[0].sources.slice(1)){cell.status='partial';cell.unsupported_fragments=fragments.map(text=>({text,role:'event_core'}));}
+  const result=positiveAudit(m,e,ownerMap,observed,true);expect(result.errors.length).toBeGreaterThan(0);expect(result.recollectionEligible).toBeUndefined();expect(result.refined).toBeUndefined();
+ }
+});
