@@ -1,5 +1,9 @@
 import{expect,test}from'bun:test';
-import{activityGuideCaption,requireActivityGuidePost,parseActivityGuidePost,activityGuideHistory,activityGuideCaptionForVersion,GUIDE_POST_VERSION,activityGuideRepairFeedback,type ActivityGuidePost}from'../lib/activity-guide-post.ts';
+import{activityGuideCaption,requireActivityGuidePost,parseActivityGuidePost,activityGuideHistory,activityGuideCaptionForVersion,GUIDE_POST_VERSION,SUPPORTED_GUIDE_POST_VERSIONS,activityGuideRepairFeedback,type ActivityGuidePost}from'../lib/activity-guide-post.ts';
+import{HTMLParser}from'telegram/extensions/html';
+import{Api}from'telegram';
+import{mdToUserbotHtml,plainTelegramLength}from'../lib/telegram-format.ts';
+import{buildCustomEmojiEntities}from'../lib/custom-emoji-map.ts';
 import{factCheckPrompt}from'../lib/fact-check.ts';
 import{weeklyCatalogItems,referenceWeeklyCaption}from'../lib/weekly-reference-post.ts';
 import{buildFinalText}from'../tools/approve-poll.ts';
@@ -57,9 +61,27 @@ test('unknown reward is omitted without claiming absence, zero payout or a guara
 
 test('reference guide keeps inline actions, concise details and safe relevant tags; old previews keep version1',()=>{
  const g=guide();g.steps[0]={text:'Переходим на сайт и читаем условия программы.',url:'https://example.com/program?ref=kept',linkText:'сайт',risks:[]};g.steps[2]={text:'Выполняем задания на платформе и проверяем поинты.',url:'https://example.com/program?ref=kept',linkText:'платформе',risks:[]};g.hashtags=['Example','Points','Crypto'];
- const text=activityGuideCaption(g);expect(text).toContain('[сайт](https://example.com/program?ref=kept)');expect(text.split('https://example.com/program?ref=kept')).toHaveLength(2);expect(text).not.toContain('[Открыть]');expect(text).not.toContain('Подключение кошелька ·');expect(text).toEndWith('#Example #Points #Crypto');expect(text).toContain('Официальный источник');expect(text).not.toContain('[Источник]');
+ const text=activityGuideCaption(g);expect(text).toContain('[сайт](https://example.com/program?ref=kept)');expect(text.split('https://example.com/program?ref=kept')).toHaveLength(2);expect(text).not.toContain('[Открыть]');expect(text).not.toContain('Подключение кошелька ·');expect(text).toEndWith('||*#Example #Points #Crypto*||');expect(text).toContain('Официальный источник');expect(text).not.toContain('[Источник]');
  const legacy=activityGuideCaptionForVersion(g,1);expect(legacy).toContain('Подключение кошелька');expect(legacy).toContain('Статус награды: не гарантирована');expect(buildFinalText({kind:'guide',guide:g,formatPolicyVersion:1,createdAt:'2026-12-03',previewMsgId:1,dayTitle:g.title,articles:[]})).toBe(legacy);
  g.steps[0].linkText='Заработать';expect(()=>requireActivityGuidePost(g)).toThrow('verbatim');g.steps[0].linkText='сайт';g.hashtags=['Example','example'];expect(()=>requireActivityGuidePost(g)).toThrow('hashtags');g.hashtags=['Airdrop'];g.reward=null;g.rewardConfidence='unknown';expect(()=>requireActivityGuidePost(g)).toThrow('airdrop');
+});
+test('guide v4 hides only italic hashtags while preserving old captions, plain text and emoji',()=>{
+ for(const hashtags of [undefined,['Example','Test_net','Поинты']]){
+  const g=guide();g.hashtags=hashtags;const current=activityGuideCaption(g),old=activityGuideCaptionForVersion(g,3);
+  const tags=hashtags?.map(t=>'#'+t).join(' ')??'#Example';
+  expect(current).toBe(old.slice(0,-tags.length)+'||*'+tags+'*||');
+  expect(activityGuideCaptionForVersion(g,2)).toBe(old.replace('[Официальный источник]','[Анонс проекта]'));
+  const[plain,entities]=HTMLParser.parse(mdToUserbotHtml(current)),[oldPlain,oldEntities]=HTMLParser.parse(mdToUserbotHtml(old));
+  expect(plain).toBe(oldPlain);expect(plainTelegramLength(current)).toBe(plainTelegramLength(old));expect(plainTelegramLength(current)).toBeLessThanOrEqual(1900);
+  const offset=plain.lastIndexOf(tags),length=tags.length;
+  for(const kind of [Api.MessageEntityItalic,Api.MessageEntitySpoiler]){
+   const entity=entities.find(e=>e instanceof kind&&e.offset===offset&&e.length===length);expect(entity).toBeDefined();
+   expect(entities.filter(e=>e instanceof kind&&e.offset+e.length>plain.indexOf('💬')&&e.offset<offset)).toHaveLength(0);
+  }
+  expect(buildCustomEmojiEntities(plain,entities)).toEqual(buildCustomEmojiEntities(oldPlain,oldEntities));
+ }
+ expect(GUIDE_POST_VERSION).toBe(4);expect(SUPPORTED_GUIDE_POST_VERSIONS).toEqual([1,2,3,4]);
+ expect(()=>activityGuideCaptionForVersion(guide(),99)).toThrow('Unsupported');
 });
 test('message signature cannot lose its risk metadata even without repeated visible badges',()=>{
  const g=guide();g.steps[1]={text:'Подпишите сообщение для входа в программу.',risks:['wallet']};expect(()=>requireActivityGuidePost(g)).toThrow('transaction');

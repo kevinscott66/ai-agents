@@ -1,6 +1,6 @@
 import{test,expect}from'bun:test';
 import{weeklyEditionFromResponse,writeWeeklyEdition,type WeeklyAsk}from'../lib/weekly-editorial.ts';
-import{weeklyCatalogItems,type WeeklyItem}from'../lib/weekly-reference-post.ts';
+import{weeklyCatalogItems,WEEKLY_HEADLINE,WEEKLY_INTRO,WEEKLY_CLOSING,formatWeeklyCaption,type WeeklyItem}from'../lib/weekly-reference-post.ts';
 import{buildCustomEmojiEntities}from'../lib/custom-emoji-map.ts';
 import{buildBannerSvg}from'../lib/cover-banner.ts';
 import{readFileSync}from'node:fs';
@@ -12,14 +12,14 @@ const items:WeeklyItem[]=[
  {title:'Pacifica',summary:'24 ноября анонсирована программа для авторов.',evidence:'Pacifica 24 ноября анонсировала Educators Sprint для авторов образовательных материалов.',guide:false,date:Date.parse('2026-12-04'),sourcePostId:3211,url:'https://t.me/delabsru/3211'},
 ];
 const posts=items.map(x=>({id:x.sourcePostId,date:x.date/1000,message:x.evidence}));
-const good=()=>({headline:'Amadeus анонсировал 3 000 NFT в Ethereum',entries:[{id:0,summary:'1 декабря анонсирован Wolf Gang: 3 000 NFT в Ethereum. Бесплатный минт с комиссией сети.'},{id:1,summary:'В тестнете начисляют поинты за работу с ИИ-агентом Keni. Токен не обещан.'},{id:2,summary:'24 ноября анонсирована Educators Sprint для авторов образовательных материалов.'}]});
+const good=()=>({headline:WEEKLY_HEADLINE,entries:[{id:0,summary:'1 декабря анонсирован Wolf Gang: 3 000 NFT в Ethereum. Бесплатный минт с комиссией сети.'},{id:1,summary:'В тестнете начисляют поинты за работу с ИИ-агентом Keni. Токен не обещан.'},{id:2,summary:'24 ноября анонсирована Educators Sprint для авторов образовательных материалов.'}]});
 const pass=JSON.stringify({supported:true,issues:[]});
 test('editorial order and concise copy retain exact original links and animated entities',()=>{
  const draft=good();draft.entries=[draft.entries[2],draft.entries[0],draft.entries[1]];
  const edition=weeklyEditionFromResponse(items,JSON.stringify(draft),from,to);
  expect(edition.items.map(x=>x.title)).toEqual(['Pacifica','Amadeus','Kenomic']);
  expect(edition.text).toContain('[Гайд](https://t.me/delabsru/3210)');expect(edition.text).toContain('[Пост в дайджесте](https://t.me/delabsru/3208)');
- expect(edition.text).toContain('24 ноября');expect(edition.text).not.toContain('Коротко о главном');
+ expect(edition.text).toContain(WEEKLY_INTRO);expect(edition.text).toContain(WEEKLY_CLOSING);expect(edition.text).toBe(formatWeeklyCaption(edition.items,from,to));expect(edition.text).toContain('24 ноября');expect(edition.text).not.toContain('Коротко о главном');
  const custom=buildCustomEmojiEntities(edition.text);expect(custom.filter(e=>String('documentId'in e?e.documentId:'')==='5820914686018718964')).toHaveLength(3);
  const svg=buildBannerSvg({title:edition.headline,subtitle:'Итоги недели'});expect(svg.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ')).toContain(edition.headline);
 });
@@ -50,6 +50,15 @@ test('unsupported reward or lost condition is repaired once using full rejected 
 });
 test('permanent factual rejection stops after one repair, without unreviewed fallback',async()=>{
  let calls=0;await expect(writeWeeklyEdition(items,posts,from,to,async(_s,_p,stage)=>{calls++;return stage==='write'?JSON.stringify(good()):JSON.stringify({supported:false,issues:['Несовпадение даты']});})).rejects.toThrow('fact review rejected');expect(calls).toBe(4);
+});
+test('ordinary news without source-supported participation cannot bypass the independent review',async()=>{
+ const calls:string[]=[];
+ await expect(writeWeeklyEdition(items,posts,from,to,async(system,_prompt,stage)=>{
+  calls.push(stage);
+  if(stage==='write'){expect(system).toContain('Обычная новость о компании без участия не подходит');expect(system).toContain('действие и существенные условия должны быть в facts');return JSON.stringify(good());}
+  expect(system).toContain('реальную программу участия/полезное действие');return JSON.stringify({supported:false,issues:['Это новость без подтверждённой программы участия']});
+ })).rejects.toThrow('fact review rejected');
+ expect(calls).toEqual(['write','review','write','review']);
 });
 test('source absence and inference failure cannot produce an edition',async()=>{
  let calls=0;await expect(writeWeeklyEdition(items,[],from,to,async()=>{calls++;return'';})).rejects.toThrow('Missing weekly source');expect(calls).toBe(0);
@@ -101,7 +110,7 @@ test('five news and one guide reach factual review rather than an invented categ
 test('the original three-to-six project contract supports all-news and all-guide weeks',()=>{
  const pool=items.map(x=>({...x,guide:false}));expect(weeklyEditionFromResponse(pool,JSON.stringify(good()),from,to).items).toHaveLength(3);
  expect(weeklyEditionFromResponse(pool.map(x=>({...x,guide:true})),JSON.stringify(good()),from,to).items).toHaveLength(3);
- expect(()=>weeklyEditionFromResponse(items,JSON.stringify({...good(),headline:'Запуск нового продукта и программы для авторов'}),from,to)).toThrow('headline must name');
+ expect(()=>weeklyEditionFromResponse(items,JSON.stringify({...good(),headline:'Запуск нового продукта и программы для авторов'}),from,to)).toThrow('fixed activities title');
 });
 test('weekly inference drop-in supplies existing auth and writable model lock under the strict sandbox',()=>{
  const conf=readFileSync(new URL('../../deploy/systemd/delabs-weekly-draft.service.d/90-codex-inference.conf',import.meta.url),'utf8');

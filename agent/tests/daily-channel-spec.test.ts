@@ -59,3 +59,14 @@ test('field diagnostics preserve split-markup refusal across title and summary',
  const bad=dailyCopyIssues(a).filter(x=>x.message.includes('HTML'));
  expect(bad.map(x=>x.field)).toEqual(['title','summary']);
 });
+
+
+test('Telegram hashtag splitting preserves italic and spoiler only with identical full coverage',()=>{
+ const expected=['MessageEntityItalic','MessageEntitySpoiler'].map(className=>({className,offset:10,length:15}));
+ const actual=['MessageEntityItalic','MessageEntitySpoiler'].flatMap(className=>[{className,offset:10,length:5},{className,offset:15,length:1},{className,offset:16,length:9}]);
+ expect(sameChannelEntities(expected,actual)).toBe(true);
+ expect(sameChannelEntities(expected,actual.filter(x=>x.className!=='MessageEntitySpoiler'))).toBe(false);
+ expect(sameChannelEntities(expected,actual.map((x,i)=>i===0?{...x,length:4}:x))).toBe(false);
+ expect(sameChannelEntities(expected,[...actual,{className:'MessageEntityItalic',offset:9,length:1}])).toBe(false);
+ expect(sameChannelEntities(expected,[...actual,{className:'MessageEntitySpoiler',offset:25,length:1}])).toBe(false);
+});

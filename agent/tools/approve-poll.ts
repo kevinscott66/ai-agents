@@ -1,4 +1,4 @@
-import{requireWeeklyPost,WEEKLY_POST_VERSION}from'../lib/weekly-reference-post.ts';
+import{requireWeeklyPost,requireLegacyWeeklyPost,WEEKLY_POST_VERSION,WEEKLY_HEADLINE,weeklyPeriodLabel,weeklyCoverFields}from'../lib/weekly-reference-post.ts';
 import {verifySiteArticle} from '../lib/channel-site-publication.ts';
 import {channelDailyText,CHANNEL_SPEC_VERSION,CHANNEL_MAX_PLAIN,sameChannelEntities} from '../lib/channel-daily-spec.ts';
 /**
@@ -608,6 +608,7 @@ function draftDate(p: PendingDraft): Date {
 
 /** Заголовок дня без служебного префикса. */
 export function headline(pending: PendingDraft): string {
+  if(pending.kind==='weekly'&&pending.formatPolicyVersion===WEEKLY_POST_VERSION)return WEEKLY_HEADLINE;
   return pending.dayTitle.replace(/^Дайджест:\s*/, "");
 }
 
@@ -627,12 +628,14 @@ export function buildFinalText(pending: PendingDraft): string {
   // `articles` у него пуст, и ветка ниже дала бы шапку дайджеста без единого
   // пункта. Отсутствие `kind` — дайджест, как было до T-741.
   if (pending.kind === "weekly") {
-    const text = (pending.text ?? "").trimEnd();
+    const text = pending.formatPolicyVersion===1||pending.formatPolicyVersion===undefined?(pending.text??'').trimEnd():pending.text??'';
     // Пустой текст — не пост. Пусть лучше упадёт публикация (и владелец увидит
     // причину в логе), чем в канал уйдёт один футер.
-    if (!text) throw new Error("weekly pending без text — публиковать нечего");
-    if(pending.formatPolicyVersion!==undefined&&![1,WEEKLY_POST_VERSION].includes(pending.formatPolicyVersion))throw Error('Unsupported weekly format version');
-    if(pending.formatPolicyVersion===WEEKLY_POST_VERSION)requireWeeklyPost(text);
+    if (!text.trim()) throw new Error("weekly pending без text — публиковать нечего");
+    if(pending.formatPolicyVersion!==undefined&&![1,2,WEEKLY_POST_VERSION].includes(pending.formatPolicyVersion))throw Error('Unsupported weekly format version');
+    if(pending.formatPolicyVersion===WEEKLY_POST_VERSION){requireWeeklyPost(text);if(!pending.weeklyPeriod||!text.startsWith(`🧩 **${WEEKLY_HEADLINE} (${weeklyPeriodLabel(pending.weeklyPeriod)})**`))throw Error('Weekly period/caption mismatch');}
+    if(pending.formatPolicyVersion===2)requireLegacyWeeklyPost(text);
+    if(pending.formatPolicyVersion===2)return text;
     return ensureChannelFooter(`${text}\n\n${FOOTER}`);
   }
 
@@ -684,11 +687,11 @@ export function buildFinalText(pending: PendingDraft): string {
  * ровно этот код до отметки публикации: бросок HTMLParser после отметки навсегда
  * запирает выпуск в publish_already_attempted.
  */
-function renderForUserbot(md: string): { plain: string; entities: any[] } {
+function renderForUserbot(md: string,profile?:'weekly'): { plain: string; entities: any[] } {
   const [plain, fmtEntities] = HTMLParser.parse(mdToUserbotHtml(md));
   return {
     plain,
-    entities: [...fmtEntities, ...buildCustomEmojiEntities(plain, fmtEntities)],
+    entities: [...fmtEntities, ...buildCustomEmojiEntities(plain, fmtEntities,profile)],
   };
 }
 
@@ -782,8 +785,9 @@ async function main(): Promise<void> {
       (pending.channelSpecVersion===CHANNEL_SPEC_VERSION?renderDailyBanner:renderBannerPng)({
         title: head,
         subtitle: pending.kind === "weekly" ? "Что было за неделю" : pending.kind === 'guide' ? pending.guide?.project ?? 'Гайд по активности' : "Свежее в крипте и AI",
-        date: ruDate(draftDate(pending)),
+        date: pending.kind==='weekly'&&pending.formatPolicyVersion===WEEKLY_POST_VERSION?weeklyPeriodLabel(pending.weeklyPeriod!):ruDate(draftDate(pending)),
         tag: "AI × Web3",
+        ...(pending.kind==='weekly'&&pending.formatPolicyVersion===WEEKLY_POST_VERSION?weeklyCoverFields(pending.weeklyPeriod!):{}),
       }),
     prepareSend: async (finalText) => {
       if(pending.kind!=='weekly'&&pending.kind!=='guide'&&pending.editorialPolicyVersion===AUTONOMOUS_DIGEST_VERSION)
@@ -796,7 +800,7 @@ async function main(): Promise<void> {
       // Разметку прогоняем вхолостую тем же кодом, что и отправка: HTMLParser
       // бросает на битой разметке, и лучше узнать это сейчас, а не после того
       // как автоповтор уже запрещён.
-      const rendered=renderForUserbot(finalText);
+      const rendered=renderForUserbot(finalText,pending.kind==='weekly'&&pending.formatPolicyVersion===WEEKLY_POST_VERSION?'weekly':undefined);
       if(pending.channelSpecVersion===CHANNEL_SPEC_VERSION){
         const self:any=await client.getMe();strictCaptionLimit=self.premium?2048:1024;
         if(rendered.plain.length>Math.min(strictCaptionLimit,CHANNEL_MAX_PLAIN))throw Error('ТЗ: выпуск не помещается одним сообщением');

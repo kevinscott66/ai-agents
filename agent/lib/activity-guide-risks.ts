@@ -21,7 +21,11 @@ export function analyzeGuideStep(text:string):{required:GuideRisk[];disclosed:Gu
   const hasWallet=affirmative(c,wallet);
   if(hasWallet){disclosed.add('wallet');if(actions.test(c))required.add('wallet');}
   const inspection=inspect.test(c)&&!/(?:подключ|подтверд|подтвержда|отправля|соверш|вносим|пополняем|оплачиваем)\p{L}*/iu.test(c);
-  const signature=affirmative(c,/(?:подпис(?!\p{L}*ся)\p{L}*|подпиш(?!\p{L}*сь)\p{L}*|подпись)\s+[^.!?;]{0,40}(?:сообщен\p{L}*|запрос\p{L}*|платеж\p{L}*|оплат\p{L}*|setup\s+message|message|payment)/iu);
+  // Within a bounded clause the signed object can precede the verb; passive
+  // browser wording is still a signature, while subscriptions are not.
+  const signing=affirmative(c,/(?:подпис(?!к|чик)(?!\p{L}*ся)\p{L}*|подпиш(?!\p{L}*сь)\p{L}*|подпись|подписыва(?:ется|ются))/iu);
+  const signedObject=affirmative(c,/(?:сообщен\p{L}*|запрос\p{L}*|платеж\p{L}*|оплат\p{L}*|setup\s+message|message|payment)/iu);
+  const signature=signing&&signedObject;
   const transaction=affirmative(c,/(?:подтверд|подтвержда|отправ|соверш|созда|выполн|провед|провод|одобр)\p{L}*[^.!?;]{0,45}транзакц\p{L}*|транзакц\p{L}*[^.!?;]{0,45}(?:отправ|выполн|подтверд|подтвержда)\p{L}*|(?:минт|апрув)\p{L}*/iu);
   if(!inspection&&(signature||transaction)){required.add('transaction');disclosed.add('transaction');}
   const funding=affirmative(c,/(?:депозит|пополни|пополня|вносим|внести|оплач|платим|тратим|расходуем)\p{L}*/iu);

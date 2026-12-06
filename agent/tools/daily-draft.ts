@@ -90,6 +90,8 @@ export interface PendingDraft {
   kind?: "digest" | "weekly" | "guide";
   guide?: ActivityGuidePost;
   formatPolicyVersion?: number;
+  /** Explicit report interval for weekly version3; never inferred from approval time. */
+  weeklyPeriod?: {from:string;to:string};
   publishNotBefore?: string;
   publishUntil?: string;
   channelSpecVersion?: number;

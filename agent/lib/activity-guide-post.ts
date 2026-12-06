@@ -8,8 +8,8 @@ import {editorialStyleErrors} from './editorial-style.ts';
 import {extractModelObject} from './model-json.ts';
 import {relatedPublications,type PriorPublication} from './editorial-history.ts';
 import {analyzeGuideStep} from './activity-guide-risks.ts';
-export const GUIDE_POST_VERSION=3;
-export const SUPPORTED_GUIDE_POST_VERSIONS:readonly number[]=[1,2,GUIDE_POST_VERSION];
+export const GUIDE_POST_VERSION=4;
+export const SUPPORTED_GUIDE_POST_VERSIONS:readonly number[]=[1,2,3,GUIDE_POST_VERSION];
 export const GUIDE_RISK_METADATA_POLICY='risks описывает реальные действия: wallet — подключение/действие в кошельке (назови его, например MetaMask); transaction — транзакция ИЛИ подпись сообщения/запроса, включая setup message и платёж. При подключении кошелька и подписи укажи ["wallet","transaction"], даже если ончейн-транзакции и газа нет. Не добавляй транзакцию или комиссию ради метки: подпись сообщения не является ончейн-транзакцией. Создание passkey-кошелька само по себе не требует transaction. Сохрани исполнителя: автоматическую подпись браузера/операцию relayer не превращай в ручное подтверждение пользователя. capital — реальные средства, депозит, комиссия или требование основного баланса; зачисление явно тестовых токенов из крана не является реальным депозитом. Проверяй каждое действие отдельно: тестнет не исключает реальную комиссию или основной баланс.';
 
 export interface ActivityGuidePost {
@@ -72,6 +72,7 @@ export function requireActivityGuidePost(g:ActivityGuidePost,modern=false,source
 export function activityGuideCaptionForVersion(g:ActivityGuidePost,version:number):string {
  if(version===1)return legacyActivityGuideCaption(g);
  if(version===2){requireActivityGuidePost(g,true,'Анонс проекта');return renderGuideCaption(g,'Анонс проекта');}
+ if(version===3){requireActivityGuidePost(g,true);return renderGuideCaption(g);}
  if(version===GUIDE_POST_VERSION)return activityGuideCaption(g);
  throw Error('Unsupported guide format version');
 }
@@ -92,10 +93,10 @@ function stepWithLink(g:ActivityGuidePost,step:ActivityGuidePost['steps'][number
 
 /** Reference: @delabsru3207/3205/3203. Risks remain in real instructions and checker input. */
 export function activityGuideCaption(g:ActivityGuidePost):string {
- requireActivityGuidePost(g,true);return renderGuideCaption(g);
+ requireActivityGuidePost(g,true);return renderGuideCaption(g,'Официальный источник',true);
 }
 /** Only called after safe shape/URL validation, including during aggregate checks. */
-function renderGuideCaption(g:ActivityGuidePost,sourceLabel:'Официальный источник'|'Анонс проекта'='Официальный источник'):string {
+function renderGuideCaption(g:ActivityGuidePost,sourceLabel:'Официальный источник'|'Анонс проекта'='Официальный источник',quietTags=false):string {
  const tag=g.hashtags?.[0]??g.project.replace(/[^\p{L}\p{N}_]/gu,'').slice(0,40);
  const definition=plainInline(g.description);
  const lines=[`🔥 **${plainInline(g.title)}**`,'',highlightedLead(g.intro),'',`🌐 **Что такое ${plainInline(g.project)}?**`,definition,'','**Как поучаствовать:**',''];
@@ -110,7 +111,7 @@ function renderGuideCaption(g:ActivityGuidePost,sourceLabel:'Официальн�
  const official=primarySourceLink(g.items).replace('[Первоисточник]','['+sourceLabel+']');
  lines.push('',official,'',CHANNEL_FOOTER);
  const tags=g.hashtags?.length?g.hashtags:tag?[tag]:[];
- if(tags.length)lines.push(tags.map(t=>'#'+t).join(' '));
+ if(tags.length){const line=tags.map(t=>'#'+t).join(' ');lines.push(quietTags?'||*'+line+'*||':line);}
  return lines.join('\n');
 }
 

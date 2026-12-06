@@ -52,3 +52,8 @@ test('real candidate button wallet and browser-signed payment wording need no in
  const browser='Открываем Chat, выбираем модель и отправляем запрос. Браузер автоматически подписывает оплату тестовыми FLOP.';
  expect(analyzeGuideStep(browser).required).toEqual(['transaction']);expect(analyzeGuideStep(browser).disclosed).toContain('transaction');
 });
+
+test('payment signatures retain their real actor across word order and passive voice',()=>{
+ for(const text of ['Браузер автоматически подписывает оплату тестовыми FLOP.','Оплату тестовыми FLOP браузер подписывает автоматически.','Оплата тестовыми FLOP подписывается браузером автоматически.','Сообщение настройки подписывается в кошельке MetaMask.']){expect(analyzeGuideStep(text).required).toContain('transaction');expect(analyzeGuideStep(text).disclosed).toContain('transaction');}
+ for(const text of ['Подписываемся на канал, где обсуждают оплату запросов.','Оплата подписки списывается раз в месяц.','Проверяем подпись платежа в обозревателе.','Подписывать оплату не требуется.','Оплату не требуется подписывать.'])expect(analyzeGuideStep(text).required).not.toContain('transaction');
+});
