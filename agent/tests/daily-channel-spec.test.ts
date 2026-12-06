@@ -1,5 +1,5 @@
 import{test,expect}from'bun:test';
-import{dailyStoryErrors,channelDailyText,fitDailyStories,sameChannelEntities,highlightedLead}from'../lib/channel-daily-spec.ts';
+import{dailyCopyIssues,dailyStoryErrors,channelDailyText,fitDailyStories,sameChannelEntities,highlightedLead}from'../lib/channel-daily-spec.ts';
 import{verdictFrom,factCheckPrompt}from'../lib/fact-check.ts';
 import{HTMLParser}from'telegram/extensions/html';
 import{mdToUserbotHtml}from'../lib/telegram-format.ts';
@@ -50,4 +50,12 @@ test('Telegram split bold entities compare by exact coverage; lost links or acce
  expect(sameChannelEntities(expected,split)).toBe(true);expect(sameChannelEntities(expected,split.slice(0,2))).toBe(false);
  expect(sameChannelEntities(expected,[{...split[0],length:4},...split.slice(1)])).toBe(false);
  expect(sameChannelEntities(expected,[{...expected[0],length:1e20}])).toBe(false);
+});
+
+
+test('field diagnostics preserve split-markup refusal across title and summary',()=>{
+ const a={...story(),title:story().title+' <tag',summary:'> '+story().summary};
+ expect(dailyStoryErrors(a)).toContain('ТЗ: ссылки добавляются из проверенных источников, HTML запрещён');
+ const bad=dailyCopyIssues(a).filter(x=>x.message.includes('HTML'));
+ expect(bad.map(x=>x.field)).toEqual(['title','summary']);
 });

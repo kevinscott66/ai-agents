@@ -474,14 +474,17 @@ export function mdToUserbotHtml(md: string): string {
  * Живёт здесь, а не в action-dispatch: тот же счёт нужен и подписям к медиа в
  * lib/telegram-actions.ts, а две копии этого правила разъедутся при первой же
  * правке конвертера.
+ * Та же точная видимая проекция используется при проверке цитат редактора.
  */
-export function plainTelegramLength(md: string): number {
-  const plain = mdToTelegramHtml(md)
+export function plainTelegramText(md: string): string {
+  return mdToTelegramHtml(md)
     .replace(/<[^>]+>/g, "")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/&amp;/g, "&");
-  return plain.length; // UTF-16 code units — как считает Telegram
+}
+export function plainTelegramLength(md: string): number {
+  return plainTelegramText(md).length; // UTF-16 code units — как считает Telegram
 }
 
 /**

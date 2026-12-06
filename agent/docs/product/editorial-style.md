@@ -31,3 +31,13 @@ for the separate weekly generation/review boundary.
 Ограничение доказательств сохраняется: неуспешная проверка не доказывает отсутствие события.
 Технические понятия предмета статьи — валидатор, снапшот, API, пайплайн — сами по себе допустимы.
 Цитата, объясняющая плохой текст, не является инструкцией редактора.
+
+Reader language follows one shared policy for site articles, digests, guides and
+weekly posts. Unfamiliar jargon is translated or briefly explained in context;
+GitHub issue can mean a proposal, discussion or task. Exact interface labels,
+project names, tickers and technical notation remain intact. Daily independent
+reader review can return `unexplained_jargon` with a literal field-bound quote
+of8–1200characters, including adjacent words for a short term. This is contextual
+reader feedback, not a ban on English words or permission to change facts/risks.
+
+News verification distinguishes an event day from the actual first-publication timestamp. A later report may cover an earlier event; compare source availability with known first publication, never invent a publication time from the event date. Guide first-publication semantics are unchanged.

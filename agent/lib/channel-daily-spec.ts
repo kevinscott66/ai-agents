@@ -3,22 +3,33 @@ import {plainInline,itemEmoji,ruDate,primarySourceLink} from './delabs-text.ts';
 import {CHANNEL_FOOTER} from './channel-footer.ts';
 import {plainTelegramLength} from './telegram-format.ts';
 import {editorialStyleErrors} from './editorial-style.ts';
+import{BODY_MIN}from'./site-editorial-state.ts';
 export const CHANNEL_SPEC_VERSION=1;
 export const CHANNEL_MAX_PLAIN=1900;
 export interface DailyStory {title:string;date:string;summary:string;body:string;items:{text:string;url:string}[];emoji?:string;}
 const accents=(s:string)=>[...s.matchAll(/\*\*([^*\n]+)\*\*/g)];
-export function dailyStoryErrors(a:DailyStory):string[]{
- const bad:string[]=[];const lead=plainInline(a.summary).trim();
- if(plainInline(a.title).trim().length<70||plainInline(a.title).trim().length>130)bad.push('ТЗ: заголовок должен содержать70–130знаков');
- if(lead.length<180||lead.length>340)bad.push('ТЗ: описание пункта должно содержать180–340знаков');
- if(a.body.length<600||a.body.length>1200||a.body.trim().split(/\n\s*\n/).length<2||a.body.trim().split(/\n\s*\n/).length>3)bad.push('ТЗ: полный материал600–1200знаков,2–3абзаца');
- if(/https?:\/\/|(?:javascript|data|vbscript):|<[^>]*>|\[[^\]]+\]\(/iu.test(a.title+' '+a.summary))bad.push('ТЗ: ссылки добавляются из проверенных источников, HTML запрещён');
+export interface DailyCopyIssue {field:'title'|'summary'|'body';message:string;}
+/** Shared format diagnostics for validation and the one bounded field-only repair. */
+export function dailyCopyIssues(a:DailyStory):DailyCopyIssue[]{
+ const bad:DailyCopyIssue[]=[];const lead=plainInline(a.summary).trim();
+ if(plainInline(a.title).trim().length<70||plainInline(a.title).trim().length>130)bad.push({field:'title',message:'ТЗ: заголовок должен содержать70–130знаков'});
+ if(lead.length<180||lead.length>340)bad.push({field:'summary',message:'ТЗ: описание пункта должно содержать180–340знаков'});
+ if(a.body.length<BODY_MIN||a.body.length>1200||a.body.trim().split(/\n\s*\n/).length<2||a.body.trim().split(/\n\s*\n/).length>3)bad.push({field:'body',message:`ТЗ: полный материал${BODY_MIN}–1200знаков,2–3абзаца`});
+ const unsafe=/https?:\/\/|(?:javascript|data|vbscript):|<[^>]*>|\[[^\]]+\]\(/iu;
+ if(unsafe.test(a.title+' '+a.summary)){
+  const fields=(['title','summary']as const).filter(field=>unsafe.test(a[field]));
+  // Preserve the previous combined-field rejection, including split markup.
+  for(const field of fields.length?fields:['title','summary']as const)bad.push({field,message:'ТЗ: ссылки добавляются из проверенных источников, HTML запрещён'});
+ }
  const highlighted=accents(a.summary);
- if(highlighted.length<1||highlighted.length>2||highlighted.some(m=>m[1].length>120)||highlighted.reduce((n,m)=>n+m[1].length,0)>lead.length/2)bad.push('ТЗ:1–2коротких жирных акцента внутри описания');
- if(a.summary.replace(/\*\*[^*\n]+\*\*/g,'').includes('*'))bad.push('ТЗ: некорректная жирная разметка описания');
- if(a.items.length<2||a.items.length>4||new Set(a.items.map(x=>x.url)).size!==a.items.length||a.items.some(x=>!primarySourceLink([x])))bad.push('ТЗ:2–4различных безопасных источника, первым официальный');
- bad.push(...editorialStyleErrors(a));
+ if(highlighted.length<1||highlighted.length>2||highlighted.some(m=>m[1].length>120)||highlighted.reduce((n,m)=>n+m[1].length,0)>lead.length/2)bad.push({field:'summary',message:'ТЗ:1–2коротких жирных акцента внутри описания'});
+ if(a.summary.replace(/\*\*[^*\n]+\*\*/g,'').includes('*'))bad.push({field:'summary',message:'ТЗ: некорректная жирная разметка описания'});
  return bad;
+}
+export function dailyStoryErrors(a:DailyStory):string[]{
+ const bad=[...new Set(dailyCopyIssues(a).map(x=>x.message))];
+ if(a.items.length<2||a.items.length>4||new Set(a.items.map(x=>x.url)).size!==a.items.length||a.items.some(x=>!primarySourceLink([x])))bad.push('ТЗ:2–4различных безопасных источника, первым официальный');
+ bad.push(...editorialStyleErrors(a));return bad;
 }
 /** Keep only audited bold spans; injected links and block/HTML markup remain text. */
 export function highlightedLead(raw:string):string {

@@ -16,6 +16,8 @@ export interface DraftItem {
   url: string;
 }
 export interface DraftArticle {
+  /** Private untrusted hints; freshly re-read for authorship, never published as evidence. */
+  authorshipSources?: import('./editorial-authority.ts').AuthorityRequest[];
   /** Canonical primary project from the final cross-story editorial review. */
   projectKey?: string;
   project?: string;

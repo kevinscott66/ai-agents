@@ -147,3 +147,10 @@ test('writer integration restores omitted sources and feeds icon anchor evidence
  const result=JSON.parse(new TextDecoder().decode(child.stdout).split('\n').at(-1)!);
  expect(result.verified).toBe(1);expect(result.items).toEqual(raw.items);
 });
+
+
+test('daily fact observations preserve exact item identity and never fetch more than four pages',async()=>{
+ const items=Array.from({length:5},(_,i)=>({url:`https://publisher${i}.example`}));let count=0;
+ const fetcher=(async()=>{count++;return new Response('<p>'+'Literal public article observation. '.repeat(5)+'</p>',{headers:{'content-type':'text/html'}});})as unknown as typeof fetch;
+ const rows=await readEditorialPages(items,fetcher,4);expect(count).toBe(4);expect(rows.map(x=>x.url)).toEqual(items.slice(0,4).map(x=>x.url));
+});
