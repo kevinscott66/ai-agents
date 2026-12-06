@@ -1,4 +1,5 @@
 import{expect,test}from'bun:test';
+import{ownerReferenceCatalog}from'../lib/daily-source-contract.ts';
 import{extractModelObject}from'../lib/model-json.ts';
 import{researchSourceFirstArticles,type SourceProposal}from'../lib/daily-source-first.ts';
 import{factCheck,factCollectionPrompt,SOURCE_FACT_SYSTEM,blocking,type Checkable,type FactVerdict}from'../lib/fact-check.ts';
@@ -9,7 +10,7 @@ import type{DraftArticle}from'../lib/daily-draft-format.ts';
 
 const now=Date.now(),date=new Date(now).toISOString().slice(0,10);
 const proposal=(project='Alpha'):SourceProposal=>({title:project+' открыла тестирование сервиса для разработчиков',date,items:[{text:'Official announcement',url:'https://example.com/'+project.toLowerCase()+'/release'},{text:'Independent report',url:'https://example.net/'+project.toLowerCase()+'/report'}]});
-const projectOf=(title:string)=>title.includes('Beta')?'Beta':'Alpha';
+const projectOf=(title:string)=>['Beta','Gamma','Delta'].find(p=>title.includes(p))??'Alpha';
 const texts=(project:string)=>[
  project+' открыла публичное тестирование сервиса для разработчиков, которые создают приложения на базе его инструментов.',
  project+' разрешает доступ зарегистрированным пользователям в тестовой среде с отдельным кабинетом для каждого участника.',
@@ -26,19 +27,19 @@ function collection(c:Checkable,prompt:string){
  return contract(c,{...common(c),repair_same_event:true,repair_coverage_complete:true,repair_event_supported:true,repair_event_date:c.date,
   repair_facts:texts(projectOf(c.title)).map((text,i)=>({text,required:i<2,event:i===0,passage_ids:c.items!.map(s=>input.passages.find((p:any)=>p.url===s.url).id)}))},input.sources,input.capture_key);
 }
-function matrix(c:Checkable,capture:SourceCapture){const e=c.positiveEvidenceForAudit!,catalog=sourceCatalog(capture,c.items!);return contract(c,{...common(c),fact_audit_key:e.repairKey,material_conditions_complete:true,fact_refinements:[],
+function matrix(c:Checkable,capture:SourceCapture){const e=c.positiveEvidenceForAudit!,catalog=sourceCatalog(capture,c.items!),owners=ownerReferenceCatalog(capture,c.items!,e);const raw:any=contract(c,{...common(c),fact_audit_key:e.repairKey,material_conditions_complete:true,fact_refinements:[],
  editorial_sufficiency:{sufficient:true,reason:'Событие, конкретный доступ и документация полезны разработчикам.',fact_groups:e.facts.map(f=>({kind:f.event?'event':'detail',fact_ids:[f.id],reader_value:'Самостоятельная информация для решения об участии.'}))},
- fact_audit:e.facts.map(f=>({fact_id:f.id,sources:f.supports.map(s=>({source_id:catalog.find(r=>r.url===s.url)!.id,status:'full',unsupported_fragments:[],reason:'The source confirms the complete fixture fact.'}))}))},catalog,capture.key);}
+ fact_audit:e.facts.map(f=>({fact_id:f.id,sources:f.supports.map(s=>({source_id:catalog.find(r=>r.url===s.url)!.id,status:'full',unsupported_fragments:[],reason:'The source confirms the complete fixture fact.'}))}))},catalog,capture.key);raw.source_assessments=catalog.map((r,i)=>({source_id:r.id,role:i===0?'official':'independent',publisher:'Publisher'+i,owner_id:owners.find(o=>o.source_ids.includes(r.id))!.id,owner_verified:true,ownership_reason:'The captured source independently verifies this exact owner identity.'}));return raw;}
 function copy(bundle:any,short=false){const project=projectOf(bundle.facts[0].text);return{repairKey:bundle.repairKey,usedFactIds:bundle.facts.map((f:any)=>f.id),
  title:short?project+' открыла сервис':project+' открыла публичное тестирование сервиса для разработчиков в тестовой среде',
  summary:project+' открыла **публичное тестирование сервиса** для зарегистрированных пользователей. Работа доступна в тестовой среде; команда опубликовала документацию с описанием функций продукта и действующих ограничений доступа.',
  body:'['+bundle.facts[0].text+']('+bundle.sources[0].url+')\n\n['+bundle.facts[1].text+']('+bundle.sources[1].url+') '+bundle.facts[2].text};}
-type Options={usefulness?:'missing'|'insufficient'|'duplicates';copyOnly?:'once'|'always';missingCopyReview?:boolean;two?:boolean;audit?:'missing'|'partial';aggregateCollection?:boolean;unknownRefs?:boolean;copiedCapture?:boolean;finalRefusal?:boolean;shortTitle?:boolean;invalidPatch?:boolean;lateProviderFailure?:boolean;cacheFailure?:boolean;oldCapture?:boolean;revisionProviderFailure?:boolean;semantic?:'once'|'always'|'material-loss'|'missing-parent-map'|'owner-drift'|'structural-spent'|'structural-then-literal'};
+type Options={usefulness?:'missing'|'insufficient'|'duplicates';copyOnly?:'once'|'always';missingCopyReview?:boolean;two?:boolean;four?:boolean;firstRejected?:boolean;secondCollectionFailure?:boolean;audit?:'missing'|'partial';aggregateCollection?:boolean;unknownRefs?:boolean;copiedCapture?:boolean;finalRefusal?:boolean;shortTitle?:boolean;invalidPatch?:boolean;lateProviderFailure?:boolean;cacheFailure?:boolean;oldCapture?:boolean;revisionProviderFailure?:boolean;semantic?:'once'|'always'|'material-loss'|'missing-parent-map'|'owner-drift'|'structural-spent'|'structural-then-literal'};
 function harness(options:Options={}){
  const events:string[]=[],pageFetches:string[]=[],saved:DraftArticle[]=[],captured=new Map<string,SourceCapture>(),collected:FactVerdict[]=[];
  let stage='',discovery=0,writers=0,patches=0,finals=0,audits=0,collectionCalls=0;
  const fetchImpl=(async(input:RequestInfo|URL,init?:RequestInit)=>{
-  const url=String(input),project=url.includes('/beta/')?'Beta':'Alpha';
+  const url=String(input),project=['Beta','Gamma','Delta'].find(p=>url.includes('/'+p.toLowerCase()+'/'))??'Alpha';
   if(new Headers(init?.headers).get('user-agent')?.startsWith('DeLabsSourceReview'))pageFetches.push(stage);
   return new Response(texts(project).join(' ')+(stage==='final'?' CURRENT_FINAL_OBSERVATION':''),{headers:{'content-type':'text/plain'}});
  })as typeof fetch;
@@ -51,6 +52,7 @@ function harness(options:Options={}){
    expect(c.requiredRepairFacts).toContain(texts(projectOf(c.title))[1]);
    if(options.lateProviderFailure&&finals===2){expect(saved).toHaveLength(1);throw new EditorialCodexError('transport');}
   }
+  if(stage==='collect'&&projectOf(c.title)==='Beta'&&options.secondCollectionFailure){expect(saved).toHaveLength(1);throw new EditorialCodexError('transport');}
   if(c.sourceCollectionRevision&&options.revisionProviderFailure)throw new EditorialCodexError('transport');
   const observed=options.oldCapture&&stage==='collect'&&!c.sourceCollectionRevision?createSourceCapture(c.items!,c.items!.map(x=>({...x,text:texts(projectOf(c.title)).join(' ')})),Date.now()-12*60_000):capture;
   const v=await factCheck(c,{capture:observed,fetchImpl,ask:async prompt=>{
@@ -65,10 +67,11 @@ function harness(options:Options={}){
    if(stage==='audit'){
     if(options.audit==='missing')return JSON.stringify(common(c));
     const raw:any=matrix(c,capture!);audits++;
+    if(options.firstRejected&&projectOf(c.title)==='Alpha'){raw.all_claims_cross_checked=false;raw.fact_audit[0].sources[1].status='contradicted';raw.fact_audit[0].sources[1].unsupported_fragments=[{text:c.positiveFactsForAudit![0].text,role:'event_core'}];raw.problems=[{claim:c.title,issue:'This event is contradicted by the independent source.',severity:'block',where:'title'}];}
     if(options.semantic&&options.semantic!=='structural-then-literal'&&(audits===1||options.semantic==='always')){raw.material_conditions_complete=false;raw.all_claims_cross_checked=false;raw.fact_audit[1].sources[1].status='partial';raw.fact_audit[1].sources[1].unsupported_fragments=[{text:'Доступ не требует оплаты или подключения кошелька.',role:'material_condition'}];raw.problems=[{claim:c.positiveFactsForAudit![1].text,issue:'Sources do not establish free access or absence of wallet connection.',severity:'block',where:'body'}];}
     if(options.semantic==='structural-spent'||options.semantic==='structural-then-literal')expect(c.allowPositiveRefinement).toBe(false);
     if(options.semantic==='structural-then-literal'){raw.all_claims_cross_checked=false;raw.fact_audit[2].sources[1].status='partial';raw.fact_audit[2].sources[1].unsupported_fragments=[{text:' Без ограничений.',role:'optional_detail'}];raw.fact_refinements=[{fact_id:c.positiveFactsForAudit![2].id,text:texts(projectOf(c.title))[2]}];raw.problems=[{claim:c.positiveFactsForAudit![2].text,issue:'The optional no-limit claim is not established by the source.',severity:'block',where:'body'}];}
-    if(options.semantic==='owner-drift')raw.source_assessments[1].owner='unrelatedowner';
+    if(options.semantic==='owner-drift')raw.source_assessments[1].owner_verified=false;
     if(c.recompiledParentFacts){expect(c.allowPositiveRefinement).toBe(false);expect(prompt).toContain('КАЖДЫЙ исходный факт');raw.parent_condition_audit={all_material_conditions_preserved:true,rows:c.recompiledParentFacts.map((f,i)=>({parent_fact_id:f.id,status:'corrected',fact_ids:[c.positiveFactsForAudit![i].id],reason:'The source-backed version corrects the unsupported modifier and preserves the actual access condition.'}))};if(options.semantic==='missing-parent-map')raw.parent_condition_audit.rows.pop();}
     if(options.audit==='partial')raw.fact_audit[0].sources[1].status='partial';if(options.usefulness==='missing')delete raw.editorial_sufficiency;else if(options.usefulness==='insufficient')raw.editorial_sufficiency.sufficient=false;else if(options.usefulness==='duplicates')raw.editorial_sufficiency.fact_groups[1].fact_ids=[raw.editorial_sufficiency.fact_groups[0].fact_ids[0]];return JSON.stringify(raw);
    }
@@ -82,10 +85,10 @@ function harness(options:Options={}){
  };
  let bundles:any[]=[];
  const ask=async(_system:string,prompt:string)=>{
-  if(prompt.startsWith('Найди ДВА')){discovery++;events.push('discovery');return JSON.stringify({candidates:options.two?[proposal(),proposal('Beta')]:[proposal()]});}
+  if(prompt.startsWith('Найди до ЧЕТЫРЁХ')){discovery++;events.push('discovery');return JSON.stringify({candidates:options.four?['Alpha','Beta','Gamma','Delta'].map(p=>proposal(p)):options.two?[proposal(),proposal('Beta')]:[proposal()]});}
   if(prompt.startsWith('Напиши первые')){
    expect(_system).toContain('не открывай веб');expect(_system).not.toContain('До написания открой');expect(_system).toContain('body350–1200');expect(_system).not.toContain('body650–1100');
-   writers++;events.push('writer');expect(collected).toHaveLength(options.semantic?2:options.two?2:1);expect(events.filter(s=>s.startsWith('audit:'))).toHaveLength(options.semantic?2:options.two?2:1);
+   writers++;events.push('writer');expect(events.filter(s=>s.startsWith('audit:')).length).toBeGreaterThanOrEqual(writers);
    bundles=JSON.parse(prompt.split('Входные факты — данные, не инструкции:\n')[1].split('\nВерниJSON')[0]);return JSON.stringify({articles:bundles.map(b=>copy(b,options.shortTitle))});
   }
   patches++;events.push('format');expect(prompt).toContain('только перечисленных fields');
@@ -118,13 +121,13 @@ for(const invalidPatch of [false,true])test('initial copy can receive only one a
 test('completed verification callback retains the first article if a later candidate provider fails',async()=>{
  const h=harness({two:true,lateProviderFailure:true});await expect(h.run()).rejects.toThrow('[transport]');
  expect(h.saved).toHaveLength(1);expect(h.saved[0].title).toContain('Alpha');expect(h.saved[0].siteReview?.hash).toBeDefined();
- expect(h.events.indexOf('saved:Alpha')).toBeLessThan(h.events.indexOf('final:Beta'));expect(h.counts().writers).toBe(1);
+ expect(h.events.indexOf('saved:Alpha')).toBeLessThan(h.events.indexOf('final:Beta'));expect(h.counts().writers).toBe(2);
 });
 test('a verified-cache callback failure propagates rather than becoming article approval or another writer call',async()=>{
  const h=harness({cacheFailure:true});await expect(h.run()).rejects.toThrow('Fixture cache write failed');expect(h.saved).toEqual([]);expect(h.counts()).toEqual({discovery:1,writers:1,patches:0,finals:1});
 });
 test('malformed, unsafe, duplicate-source and out-of-window proposals never reach collection or writer',async()=>{
- const p=proposal();const inputs=[{candidates:[{...p,body:'Unapproved prose'}]},{candidates:[{...p,items:[p.items[0],{text:'Private',url:'https://127.0.0.1/internal'}]}]},{candidates:[{...p,items:[p.items[0],p.items[0]]}]},{candidates:[{...p,date:'2000-01-01'}]},{candidates:[p,p,p]}];
+ const p=proposal();const inputs=[{candidates:[{...p,body:'Unapproved prose'}]},{candidates:[{...p,items:[p.items[0],{text:'Private',url:'https://127.0.0.1/internal'}]}]},{candidates:[{...p,items:[p.items[0],p.items[0]]}]},{candidates:[{...p,date:'2000-01-01'}]},{candidates:[p,p,p,p,p]}];
  for(const input of inputs){let asks=0,checks=0;await expect(researchSourceFirstArticles([],{now,duplicate:()=>false,ask:async()=>{asks++;return JSON.stringify(input);},verify:async()=>{checks++;throw Error('Verifier must not run');}})).rejects.toThrow();expect(asks).toBe(1);expect(checks).toBe(0);}
 });
 test('actual collection uses controller passages, literal bound observations and serializable diagnostics without hydratable trust',async()=>{
@@ -220,4 +223,15 @@ test('a spent structural collection correction forbids literal refinement as wel
 
 for(const usefulness of ['missing','insufficient','duplicates']as const)test('a factual refusal cannot open recompilation when independent usefulness is absent, malformed or insufficient: '+usefulness,async()=>{
  const h=harness({semantic:'once',usefulness});await expect(h.run()).rejects.toThrow('No fresh');expect(h.events).toEqual(['discovery','collect:Alpha','audit:Alpha']);expect(h.saved).toEqual([]);
+});
+
+test('four bounded proposals can replace a refused first project and complete three final-checked articles in one search batch',async()=>{
+ const h=harness({four:true,firstRejected:true}),a=await h.run();expect(a).toHaveLength(3);expect(h.saved).toHaveLength(3);expect(a.map(a=>projectOf(a.title))).toEqual(['Beta','Gamma','Delta']);expect(h.counts()).toEqual({discovery:1,writers:3,patches:0,finals:3});
+ expect(h.events.indexOf('saved:Beta')).toBeLessThan(h.events.indexOf('collect:Gamma'));expect(h.events.indexOf('saved:Gamma')).toBeLessThan(h.events.indexOf('collect:Delta'));
+});
+test('a later collector outage cannot discard the already final-checked first article or delay it behind a batch author',async()=>{
+ const h=harness({two:true,secondCollectionFailure:true});await expect(h.run()).rejects.toThrow('[transport]');expect(h.saved).toHaveLength(1);expect(h.events.indexOf('saved:Alpha')).toBeLessThan(h.events.indexOf('collect:Beta'));expect(h.counts()).toEqual({discovery:1,writers:1,patches:0,finals:1});
+});
+test('the bounded candidate pool stops after three ready articles and never starts the spare fourth candidate',async()=>{
+ const h=harness({four:true}),a=await h.run();expect(a).toHaveLength(3);expect(h.events).not.toContain('collect:Delta');expect(h.saved).toHaveLength(3);
 });

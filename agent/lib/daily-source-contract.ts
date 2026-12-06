@@ -1,4 +1,5 @@
 /** Strict model DTOs. IDs bind observations; roles and schemas never prove entailment. */
+import{createHash}from'node:crypto';
 import{captureRecords,sourceCatalog,SourceEvidenceError,type SourceCapture}from'./daily-source-capture.ts';
 import type{RepairEvidence}from'./daily-repair-evidence.ts';
 type Schema=Record<string,any>;
@@ -11,6 +12,7 @@ const array=(items:Schema,minItems:number,maxItems:number):Schema=>({type:'array
 const boolean:Schema={type:'boolean'};
 const statuses=['full','partial','unsupported','contradicted','unknown'];
 const roles=['optional_detail','event_core','material_condition'];
+const normalizedOwner=(s:string)=>s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
 function context(capture:SourceCapture,items:{url:string}[]){
  const records=captureRecords(capture,items),sources=sourceCatalog(capture,items);
  if(!sources.length)fail();
@@ -18,6 +20,19 @@ function context(capture:SourceCapture,items:{url:string}[]){
  const sourceByUrl=new Map(sources.map(s=>[s.url,s.id]));
  const media=[...new Set(records.flatMap(r=>(r.media??[]).map(m=>m.url)))];
  return{sources,sourceById,sourceByUrl,media,passages:capture.passages.filter(p=>sourceByUrl.has(p.url))};
+}
+/** These are previously claimed identities to independently verify, never ownership proof. */
+export function ownerReferenceCatalog(capture:SourceCapture,items:{url:string}[],evidence:RepairEvidence):{id:string;claimedOwner:string;source_ids:string[]}[]{
+ const ctx=context(capture,items),groups=new Map<string,{id:string;claimedOwner:string;source_ids:string[]}>(),seen=new Set<string>();
+ if(!Array.isArray(evidence.sources)||evidence.sources[0]?.url!==items[0]?.url)fail('invalid_owner_binding');
+ for(const source of evidence.sources){
+  const sourceId=ctx.sourceByUrl.get(source.url)??fail('invalid_owner_binding'),owner=typeof source.owner==='string'?normalizedOwner(source.owner):'';
+  if(!owner||seen.has(source.url))fail('invalid_owner_binding');seen.add(source.url);
+  let group=groups.get(owner);
+  if(!group){group={id:'owner-'+createHash('sha256').update(JSON.stringify({capture_key:capture.key,owner})).digest('hex').slice(0,24),claimedOwner:owner,source_ids:[]};groups.set(owner,group);}
+  group.source_ids.push(sourceId);
+ }
+ if(!groups.size)fail('invalid_owner_binding');return[...groups.values()];
 }
 /** No legacy source URLs/hashes are requested from the model. Media URLs are captured enums. */
 export function sourceContractSchema(capture:SourceCapture,items:{url:string}[],evidence?:RepairEvidence):Schema{
@@ -35,6 +50,8 @@ export function sourceContractSchema(capture:SourceCapture,items:{url:string}[],
   Object.assign(properties,{repair_same_event:boolean,repair_coverage_complete:boolean,repair_event_supported:boolean,repair_event_date:nullable({type:'string',pattern:'^\\d{4}-\\d{2}-\\d{2}$'}),
    repair_facts:array(object({text:string(20,600),required:boolean,event:boolean,passage_ids:array(enumeration(ctx.passages.map(p=>p.id)),2,4)}),0,12)});
  }else{
+  const ownerIds=ownerReferenceCatalog(capture,items,evidence).map(o=>o.id);
+  properties.source_assessments=array(object({source_id:id,role:enumeration(['official','independent','other']),publisher:string(1,200),owner_id:nullable(enumeration(ownerIds)),owner_verified:boolean,ownership_reason:string(15,600)}),ids.length,ids.length);
   if(!Array.isArray(evidence.facts)||evidence.facts.length<3||evidence.facts.length>12)fail('invalid_audit_binding');
   const branches=evidence.facts.map(f=>{
    if(typeof f.id!=='string'||!Array.isArray(f.supports)||f.supports.length<2||f.supports.length>4)fail('invalid_audit_binding');
@@ -61,21 +78,23 @@ function matches(s:Schema,v:any):boolean{
 /** Translate only validated controller IDs; existing validators own all factual postconditions. */
 export function sourceContractData(parsed:Record<string,unknown>,capture:SourceCapture,items:{url:string}[],evidence?:RepairEvidence):Record<string,unknown>{
  const schema=sourceContractSchema(capture,items,evidence),ctx=context(capture,items);
+ const ownerById=new Map(evidence?ownerReferenceCatalog(capture,items,evidence).map(o=>[o.id,o.claimedOwner]):[]);
  // Parent extends the audit schema with a quality contract; it validates its semantics separately.
  const local=evidence?{...schema,properties:{...schema.properties,editorial_sufficiency:{},parent_condition_audit:{}}}:schema;
  if(!matches(local,parsed))fail();
  const p=parsed as Record<string,any>,assessed=new Map<string,any>();
  if(new Set(p.sources_opened).size!==p.sources_opened.length)fail();
  for(const row of p.source_assessments){
-  if(assessed.has(row.source_id)||!row.publisher.trim()||!row.owner.trim())fail('source_assessment_coverage');
+  if(assessed.has(row.source_id)||!row.publisher.trim()||(!evidence&&!row.owner.trim()))fail('source_assessment_coverage');
+  if(evidence&&(row.ownership_reason.trim().length<15||row.owner_verified&&row.owner_id===null))fail('invalid_owner_binding');
   assessed.set(row.source_id,row);
  }
  if(assessed.size!==ctx.sources.length||ctx.sources.some(s=>!assessed.has(s.id)))fail('source_assessment_coverage');
  const positive=p.primary_source_official===true&&(evidence?p.material_conditions_complete===true:p.repair_coverage_complete===true);
  const primary=ctx.sources.find(s=>s.url===items[0]?.url);
- if(positive&&(!primary||assessed.get(primary.id)?.role!=='official'))fail('first_official_assessment');
+ if(positive&&(!primary||assessed.get(primary.id)?.role!=='official'||evidence&&(!assessed.get(primary.id)?.owner_verified||!ownerById.has(assessed.get(primary.id)?.owner_id))))fail('first_official_assessment');
  if((p.event_supported||p.repair_event_supported)&&p.event_evidence_source_id===null||p.event_novel&&p.novelty_evidence_source_id===null)fail('invalid_event_binding');
- const result:Record<string,unknown>={...p,independent_sources:p.source_assessments.filter((s:any)=>s.role!=='other').map((s:any)=>({url:ctx.sourceById.get(s.source_id)!,publisher:s.publisher,owner:s.owner})),
+ const result:Record<string,unknown>={...p,independent_sources:p.source_assessments.filter((s:any)=>s.role!=='other'&&(!evidence||s.owner_verified&&ownerById.has(s.owner_id))).map((s:any)=>({url:ctx.sourceById.get(s.source_id)!,publisher:s.publisher,owner:evidence?ownerById.get(s.owner_id)!:s.owner})),
   sources_opened:p.sources_opened.map((id:string)=>ctx.sourceById.get(id)!),event_evidence_url:p.event_evidence_source_id===null?null:ctx.sourceById.get(p.event_evidence_source_id)!,novelty_evidence_url:p.novelty_evidence_source_id===null?null:ctx.sourceById.get(p.novelty_evidence_source_id)!};
  delete result.source_assessments;delete result.event_evidence_source_id;delete result.novelty_evidence_source_id;
  if(!evidence){

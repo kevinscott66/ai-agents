@@ -1,7 +1,7 @@
 import{expect,test}from'bun:test';
-import{createSourceCapture,captureRecords,sourceCatalog,sourceFactRows,sourceObservations,SourceEvidenceError}from'../lib/daily-source-capture.ts';
-import{sourceContractSchema,sourceContractData}from'../lib/daily-source-contract.ts';
-import{repairEvidenceFrom,positiveAudit}from'../lib/daily-repair-evidence.ts';
+import{createSourceCapture,captureRecords,sourceCatalog,sourceFactRows,sourceObservations,SourceEvidenceError,type SourceCapture}from'../lib/daily-source-capture.ts';
+import{sourceContractSchema,sourceContractData,ownerReferenceCatalog}from'../lib/daily-source-contract.ts';
+import{repairEvidenceFrom,positiveAudit,type RepairEvidence}from'../lib/daily-repair-evidence.ts';
 import{verdictFrom,blocking,type Checkable}from'../lib/fact-check.ts';
 import{MINUTE_MS}from'../lib/time-constants.ts';
 const items=[{url:'https://example.com/official',text:'Official'},{url:'https://example.net/report',text:'Independent'},{url:'https://example.org/context',text:'Other'}];
@@ -16,12 +16,17 @@ function common(c= capture()){
 function collection(c=capture()){
  return{...common(c),repair_same_event:true,repair_coverage_complete:true,repair_event_supported:true,repair_event_date:date,repair_facts:['Alpha выпустила публичный сервис для разработчиков.','Доступ предоставляется зарегистрированным пользователям сервиса.','Документация описывает функции продукта и условия доступа.'].map((text,i)=>({text,event:i===0,required:i===0,passage_ids:items.slice(0,2).map(s=>c.passages.find(p=>p.url===s.url)!.id)}))};
 }
-function fixture(){
+function auditCommon(c:SourceCapture,e:RepairEvidence){
+ const owners=ownerReferenceCatalog(c,items,e);
+ return{...common(c),source_assessments:sourceCatalog(c,items).map((s,i)=>({source_id:s.id,role:['official','independent','other'][i],publisher:'Publisher'+i,owner_id:owners.find(o=>o.source_ids.includes(s.id))?.id??null,owner_verified:i<2,ownership_reason:'The captured publication and its authorship independently establish this owner.'}))};
+}
+function fixture(secondOwner='owner1'){
  const c=capture(),p=collection(c),subject:Checkable={title:'Alpha открыла сервис',date,items,requireEvent:true,requireIndependentSources:true,requestRepairEvidence:true,eventWindow:{from:date,to:date}};
+ p.source_assessments[1].owner=secondOwner;
  const normalized=sourceContractData(p,c,items),old=sourceFactRows(normalized,c),owners=new Map((normalized.independent_sources as any[]).map(s=>[s.url,s.owner]));
  const e=repairEvidenceFrom(old,subject,owners,sourceObservations(c,items))!;
  const ids=new Map(sourceCatalog(c,items).map(s=>[s.url,s.id]));
- const audit={...common(c),fact_audit_key:e.repairKey,material_conditions_complete:true,fact_refinements:[],fact_audit:e.facts.map(f=>({fact_id:f.id,sources:f.supports.map(s=>({source_id:ids.get(s.url)!,status:'full',unsupported_fragments:[],reason:'The source confirms the entire fixture fact.'}))}))};
+ const audit={...auditCommon(c,e),fact_audit_key:e.repairKey,material_conditions_complete:true,fact_refinements:[],fact_audit:e.facts.map(f=>({fact_id:f.id,sources:f.supports.map(s=>({source_id:ids.get(s.url)!,status:'full',unsupported_fragments:[],reason:'The source confirms the entire fixture fact.'}))}))};
  return{c,p,subject,e,audit,owners};
 }
 const refused=(fn:()=>unknown)=>expect(fn).toThrow(SourceEvidenceError);
@@ -92,4 +97,61 @@ test('strict CLI schemas omit unsupported uniqueItems while local source/ref/mat
  refused(()=>sourceContractData(duplicateRefs,c,items));
  const duplicateAssessments=structuredClone(p);duplicateAssessments.source_assessments[1]=duplicateAssessments.source_assessments[0];refused(()=>sourceContractData(duplicateAssessments,c,items));
  const duplicateMatrix=structuredClone(audit);duplicateMatrix.fact_audit[0].sources[1]=duplicateMatrix.fact_audit[0].sources[0];refused(()=>sourceContractData(duplicateMatrix,c,items,e));
+});
+
+test('audit owner references preserve bound identity despite independent publisher display variations',()=>{
+ const{c,e,audit}=fixture('Associated Press'),catalog=ownerReferenceCatalog(c,items,e),schema=sourceContractSchema(c,items,e);
+ const assessment=schema.properties.source_assessments.items;
+ expect(assessment.properties).not.toHaveProperty('owner');expect(assessment.properties.owner_id.anyOf[0].enum).toEqual(catalog.map(o=>o.id));
+ expect(assessment.required).toEqual(['source_id','role','publisher','owner_id','owner_verified','ownership_reason']);expect(assessment.additionalProperties).toBe(false);
+ const ap=catalog.find(o=>o.claimedOwner==='associatedpress')!;expect(ap.source_ids).toEqual([audit.source_assessments[1].source_id]);
+ for(const publisher of ['Associated Press','The Associated Press','AP']){
+  const value=structuredClone(audit);value.source_assessments[1].publisher=publisher;
+  const bound=sourceContractData(value,c,items,e),rows=bound.independent_sources as {url:string;owner:string;publisher:string}[];
+  expect(rows[1]).toEqual({url:items[1].url,owner:'associatedpress',publisher});
+  expect(positiveAudit(bound,e,new Map(rows.map(s=>[s.url,s.owner])),sourceObservations(c,items)).errors).toEqual([]);
+ }
+ expect(sourceContractSchema(c,items).properties.source_assessments.items.properties).toHaveProperty('owner');
+ expect(JSON.stringify(schema)).not.toContain('"uniqueItems"');
+});
+
+test('owner catalog groups normalized claimed owners, binds IDs to the capture and never invents missing sources',()=>{
+ const{c,e}=fixture(),third=sourceCatalog(c,items)[2];
+ // Catalog grouping is correlation only; this deliberately modified DTO is not sealed approval evidence.
+ const related={...e,sources:[{...e.sources[0],owner:'Owner 0'},{...e.sources[1],owner:'Owner-1'},{...items[2],owner:'OWNER 1'}]};
+ const catalog=ownerReferenceCatalog(c,items,related);expect(catalog).toHaveLength(2);expect(catalog[1].source_ids).toEqual([sourceCatalog(c,items)[1].id,third.id]);
+ expect(ownerReferenceCatalog(c,items,related)).toEqual(catalog);
+ expect(ownerReferenceCatalog(capture(),items,related).map(o=>o.id)).not.toEqual(catalog.map(o=>o.id));
+ refused(()=>ownerReferenceCatalog(JSON.parse(JSON.stringify(c)),items,e));
+ refused(()=>ownerReferenceCatalog(createSourceCapture(items,items.map(s=>({url:s.url,text})),Date.now()-21*MINUTE_MS),items,e));
+ refused(()=>ownerReferenceCatalog(c,[items[1],items[0]],e));
+ for(const sources of [[...e.sources,{url:'https://foreign.example/source',text:'Foreign',owner:'foreign'}],[...e.sources,e.sources[0]],[{...e.sources[0],owner:' '},e.sources[1]]])refused(()=>ownerReferenceCatalog(c,items,{...e,sources}));
+ const noPrimary=createSourceCapture(items,items.slice(1).map(s=>({url:s.url,text})));refused(()=>ownerReferenceCatalog(noPrimary,items,e));
+});
+
+test('foreign, missing, mixed, false and unknown owner verification cannot gain positive audit authority',()=>{
+ const{c,e,audit}=fixture(),foreign=ownerReferenceCatalog(capture(),items,e)[0].id;
+ for(const mutate of [(v:any)=>v.source_assessments[1].owner_id='foreign',(v:any)=>v.source_assessments[1].owner_id=foreign,(v:any)=>delete v.source_assessments[1].owner_id,(v:any)=>delete v.source_assessments[1].owner_verified,(v:any)=>v.source_assessments[1].owner='AP',(v:any)=>v.source_assessments[1].owner_verified='true',(v:any)=>v.source_assessments[1].ownership_reason='               ',(v:any)=>v.source_assessments[1].owner_id=null]){
+  const value=structuredClone(audit);mutate(value);refused(()=>sourceContractData(value,c,items,e));
+ }
+ for(const owner_id of [audit.source_assessments[1].owner_id,null]){
+  const value=structuredClone(audit);value.source_assessments[1].owner_verified=false;value.source_assessments[1].owner_id=owner_id;
+  const bound=sourceContractData(value,c,items,e),rows=bound.independent_sources as {url:string;owner:string}[];
+  expect(rows.map(s=>s.url)).toEqual([items[0].url]);
+  expect(positiveAudit(bound,e,new Map(rows.map(s=>[s.url,s.owner])),sourceObservations(c,items),true).errors.length).toBeGreaterThan(0);
+ }
+ const first=structuredClone(audit);first.source_assessments[0].owner_verified=false;refused(()=>sourceContractData(first,c,items,e));
+ const negative={...first,material_conditions_complete:false,primary_source_official:false,all_claims_cross_checked:false};negative.source_assessments[0].role='other';negative.source_assessments[0].owner_id=null;
+ const bound=sourceContractData(negative,c,items,e),rows=bound.independent_sources as {url:string;owner:string}[];
+ expect(bound.primary_source_official).toBe(false);expect(bound.material_conditions_complete).toBe(false);expect(rows.map(s=>s.url)).toEqual([items[1].url]);
+ const result=positiveAudit(bound,e,new Map(rows.map(s=>[s.url,s.owner])),sourceObservations(c,items),true);expect(result.errors.length).toBeGreaterThan(0);expect(result.recollectionEligible).toBeUndefined();
+});
+
+test('a different known owner may be reported for a source but cannot bypass original owner binding or independence',()=>{
+ const{c,e,audit}=fixture(),value=structuredClone(audit);
+ value.source_assessments[1].owner_id=value.source_assessments[0].owner_id;
+ const bound=sourceContractData(value,c,items,e),rows=bound.independent_sources as {url:string;owner:string}[];
+ expect(rows).toHaveLength(2);expect(new Set(rows.map(s=>s.owner)).size).toBe(1);
+ expect(blocking(verdictFrom(bound,[],{title:'Alpha opened a service',items,requireIndependentSources:true},captureRecords(c,items)).problems).length).toBeGreaterThan(0);
+ const result=positiveAudit(bound,e,new Map(rows.map(s=>[s.url,s.owner])),sourceObservations(c,items),true);expect(result.errors.length).toBeGreaterThan(0);expect(result.recollectionEligible).toBeUndefined();expect(result.refined).toBeUndefined();
 });

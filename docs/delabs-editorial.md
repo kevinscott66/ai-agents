@@ -484,3 +484,37 @@ assessment must confirm that corrected wording preserves the actual material
 conditions; the old rejected phrasing is context, not truth. Missing mapping,
 dropped conditions, another refusal or a service error stops the candidate. A
 factual failure after prose remains terminal and cannot start another author.
+
+
+## Verified owner references and bounded source-pool capacity
+
+Captured independent audits use controller-created owner-reference IDs rather
+than retyping an organization name as an identity key. Each capture-scoped entry
+contains the previously claimed owner and its source IDs; these remain assertions
+to independently verify. Audit rows explicitly return owner_verified and an
+ownership reason. Display-name differences cannot change the binding, but missing,
+false, unknown or foreign identity references cannot count as confirmation. A
+shared owner is still one owner. The unchanged positive matrix compares the
+resolved owner with the original sealed evidence and validates every quote/hash.
+Source identity, publisher display, owner identity and factual entailment remain
+separate. No fuzzy corporate-name matching or source-specific alias is used.
+
+Source discovery now proposes up to four candidates per search batch, with the
+same two-batch outer bound. Each candidate completes capture, fact audit, writing,
+fresh full reader/factual verification and atomic candidate preservation before
+the next candidate begins. A batch stops after three ready articles; an unavailable
+spare candidate cannot waste another request after that goal. The final selector
+still requires three-to-four different projects. Captured observations are not
+aged behind other candidates, and a later collector/provider failure cannot lose
+an earlier fully checked article. No failed check becomes approval.
+
+Per-fact supporting sources may differ: select only two-to-four genuinely complete
+supports for that fact; an incomplete third source is not required merely because
+it was read. A reported announcement must retain its attribution and cannot become
+an independently tested outcome. All original material-condition, ownership,
+freshness and source-matrix gates still apply.
+
+The request timeout, capture lifetime, shared lock and service hard budget are
+unchanged. The larger bounded pool is not a guarantee of completing before a
+budget limit or finding enough fresh substantive news. Actual run duration and
+model calls must be measured, and incomplete editions remain unpublished.
