@@ -7,8 +7,10 @@ import {blockedFetchReason} from './sdk-web-guard.ts';
 import {editorialStyleErrors} from './editorial-style.ts';
 import {extractModelObject} from './model-json.ts';
 import {relatedPublications,type PriorPublication} from './editorial-history.ts';
+import {analyzeGuideStep} from './activity-guide-risks.ts';
 export const GUIDE_POST_VERSION=2;
-export const GUIDE_RISK_METADATA_POLICY='Метаданные risks описывают опасные действия и не заменяют текст шага. wallet: подключение или действие в кошельке; назови кошелёк явно, например «в кошельке MetaMask». transaction: отправка транзакции ИЛИ подпись сообщения/запроса, включая вход и настройку. Для подключения кошелька и подписи сообщения укажи ["wallet","transaction"], даже если ончейн-транзакции и газа нет. Эта общая метка не означает, что подпись сообщения создаёт транзакцию: в тексте точно назови реальное действие. Не добавляй транзакцию или комиссию, чтобы удовлетворить метаданные. capital: депозит или реальные средства. В каждом шаге укажи только фактические риски; действие, выполняемое relayer, не требует wallet, если пользователь ничего в кошельке не делает.';
+export const GUIDE_RISK_METADATA_POLICY='risks описывает реальные действия: wallet — подключение/действие в кошельке (назови его, например MetaMask); transaction — транзакция ИЛИ подпись сообщения/запроса, включая setup message и платёж. При подключении кошелька и подписи укажи ["wallet","transaction"], даже если ончейн-транзакции и газа нет. Не добавляй транзакцию или комиссию ради метки: подпись сообщения не является ончейн-транзакцией. Создание passkey-кошелька само по себе не требует transaction. Сохрани исполнителя: автоматическую подпись браузера/операцию relayer не превращай в ручное подтверждение пользователя. capital — реальные средства, депозит, комиссия или требование основного баланса; зачисление явно тестовых токенов из крана не является реальным депозитом. Проверяй каждое действие отдельно: тестнет не исключает реальную комиссию или основной баланс.';
+
 export interface ActivityGuidePost {
  title:string;project:string;intro:string;description:string;
  steps:{text:string;url?:string;linkText?:string;risks:('wallet'|'transaction'|'capital')[]}[];
@@ -24,29 +26,46 @@ export function activityGuideHistory(g:ActivityGuidePost,history:readonly (strin
 const text=(value:unknown,min:number,max:number):value is string=>typeof value==='string'&&value.trim().length>=min&&value.length<=max&&!/<[^>]*>|https?:\/\/|(?:javascript|data|vbscript):/iu.test(value);
 export function parseActivityGuidePost(raw:string):ActivityGuidePost {
  const parsed=extractModelObject(raw) as {guide?:ActivityGuidePost};if(!parsed.guide)throw Error('No current participation program found');
- requireActivityGuidePost(parsed.guide);return parsed.guide;
+ requireActivityGuidePost(parsed.guide,true);return parsed.guide;
 }
-export function requireActivityGuidePost(g:ActivityGuidePost):void {
- if(!g)throw Error('Missing activity guide');
- const problems:string[]=[];
+export interface GuideValidationIssue {path:string;message:string;code:'shape'|'field'|'risk-missing'|'risk-disclosure'|'copy'|'caption';}
+export class GuideValidationError extends Error {
+ constructor(readonly issues:GuideValidationIssue[]){super(issues.map(x=>x.message).join('; '));this.name='GuideValidationError';}
+}
+/** Collect all safely analyzable schema and reader-disclosure problems in one pass. */
+export function requireActivityGuidePost(g:ActivityGuidePost,modern=false):void {
+ const problems:GuideValidationIssue[]=[];
+ const add=(path:string,message:string,code:GuideValidationIssue['code']='field')=>problems.push({path,message,code});
+ if(!g||typeof g!=='object'||Array.isArray(g))throw new GuideValidationError([{path:'guide',message:'Missing activity guide',code:'shape'}]);
  const fields=[['title',35,130],['project',2,100],['intro',100,320],['description',60,280],['cost',2,140]] as const;
- for(const [name,min,max]of fields)if(!text(g[name],min,max))problems.push(`Invalid guide field ${name}: expected ${min}–${max} characters of plain text`);
- if(g.rewardConfidence==='unknown'){if(g.reward!==null)problems.push('Unknown guide reward must be null; do not invent absence or guarantees');}
- else{if(!['confirmed','potential'].includes(g.rewardConfidence))problems.push('Invalid guide rewardConfidence: confirmed, potential or unknown required');if(!text(g.reward,2,100))problems.push('Invalid guide field reward: expected 2–100 characters of plain text');}
- if(!Array.isArray(g.steps)||g.steps.length<3||g.steps.length>8)problems.push('Guide requires 3–8 complete steps');
- else for(const [index,s]of g.steps.entries()){
-  if(!s||!text(s.text,15,220)||!Array.isArray(s.risks)||s.risks.some(r=>!['wallet','transaction','capital'].includes(r))||new Set(s.risks).size!==s.risks.length||s.url&&blockedFetchReason(s.url)){
-   problems.push(`Invalid guide step ${index+1}: check complete text, public URL and risk labels`);continue;
+ for(const [name,min,max]of fields)if(!text(g[name],min,max))add(name,`Invalid guide field ${name}: expected ${min}–${max} characters of plain text`);
+ if(g.rewardConfidence==='unknown'){if(g.reward!==null)add('reward','Unknown guide reward must be null; do not invent absence or guarantees');}
+ else{if(!['confirmed','potential'].includes(g.rewardConfidence))add('rewardConfidence','Invalid guide rewardConfidence: confirmed, potential or unknown required');if(!text(g.reward,2,100))add('reward','Invalid guide field reward: expected 2–100 characters of plain text');}
+ if(!Array.isArray(g.steps)||g.steps.length<3||g.steps.length>8)add('steps','Guide requires 3–8 complete steps','shape');
+ else for(const [index,step]of g.steps.entries()){
+  const path='steps.'+index,prefix=`Guide step ${index+1}: `;
+  if(!step||typeof step!=='object'||Array.isArray(step)){add(path,`Invalid guide step ${index+1}: check complete text, public URL and risk labels`,'shape');continue;}
+  const readable=text(step.text,15,220),risksValid=Array.isArray(step.risks)&&!step.risks.some(r=>!['wallet','transaction','capital'].includes(r))&&new Set(step.risks).size===step.risks.length;
+  if(!readable)add(path+'.text',`Invalid guide step ${index+1}: check complete text, public URL and risk labels`);
+  if(!risksValid)add(path+'.risks',`Invalid guide step ${index+1}: check complete text, public URL and risk labels`);
+  if(step.url!==undefined&&(typeof step.url!=='string'||!step.url||blockedFetchReason(step.url)))add(path+'.url',`Invalid guide step ${index+1}: check complete text, public URL and risk labels`);
+  if(step.linkText!==undefined&&(!text(step.linkText,1,50)||typeof step.text!=='string'||!step.text.includes(step.linkText)))add(path+'.linkText',prefix+'linkText must occur verbatim in step text');
+  if(readable&&risksValid){
+   const action=analyzeGuideStep(step.text);
+   for(const risk of action.required)if(!step.risks.includes(risk))add(path+'.risks',prefix+`missing risk label ${risk}`,'risk-missing');
+   if(modern)for(const risk of step.risks)if(!action.disclosed.includes(risk))add(path+'.text',prefix+`describe ${risk} action explicitly in text`,'risk-disclosure');
   }
-  if(s.linkText!==undefined&&(!text(s.linkText,1,50)||!s.text.includes(s.linkText)))problems.push(`Guide step ${index+1}: linkText must occur verbatim in step text`);
-  for(const [pattern,risk]of [[/подключ\p{L}*.{0,30}кошел/iu,'wallet'],[/(?:подтверд|подтвержда|отправ|соверш|созда|выполн|провед|провод|одобр)\p{L}*.{0,35}транзакц|подпись|(?:подпис(?!\p{L}*ся)\p{L}*|подпиш(?!\p{L}*сь)\p{L}*).{0,30}(?:сообщен|запрос|транзакц)|минт|апрув/iu,'transaction'],[/депозит|пополни|пополня|реальн\p{L}*.{0,12}средств/iu,'capital']]as const)if(pattern.test(s.text)&&!s.risks.includes(risk))problems.push(`Guide step ${index+1}: missing risk label ${risk}`);
  }
- if(!Array.isArray(g.items)||g.items.length<2||g.items.length>4||g.items.some(x=>!x||typeof x.url!=='string'||blockedFetchReason(x.url))||new Set(g.items.map(x=>x.url)).size!==g.items.length)problems.push('Invalid guide sources: require 2–4 distinct public URLs');
- for(const name of ['deadline','time','funding','investors']as const)if(g[name]!==undefined&&!text(g[name],2,160))problems.push(`Invalid guide detail ${name}: expected 2–160 characters`);
- if(g.hashtags!==undefined&&(!Array.isArray(g.hashtags)||g.hashtags.length>6||g.hashtags.some(tag=>typeof tag!=='string'||!/^\p{L}[\p{L}\p{N}_]{0,39}$/u.test(tag))||new Set(g.hashtags.map(t=>t.toLowerCase())).size!==g.hashtags.length))problems.push('Invalid guide hashtags');
- if(g.rewardConfidence==='unknown'&&g.hashtags?.some(tag=>/^(?:airdrops?|аирдроп|дроп|rewards?|раздача)$/iu.test(tag)))problems.push('Unknown reward cannot be promoted as an airdrop hashtag');
- if(problems.length)throw Error(problems.join('; '));
- const errors=editorialStyleErrors({title:g.title,summary:g.intro,body:[g.description,...g.steps.map(s=>s.text),g.cost,g.reward,g.deadline??''].join('\n')});if(errors.length)throw Error(errors.join('; '));
+ if(!Array.isArray(g.items)||g.items.length<2||g.items.length>4||g.items.some(x=>!x||typeof x.url!=='string'||blockedFetchReason(x.url))||new Set(g.items.map(x=>x.url)).size!==g.items.length)add('items','Invalid guide sources: require 2–4 distinct public URLs','shape');
+ for(const name of ['deadline','time','funding','investors']as const)if(g[name]!==undefined&&!text(g[name],2,160))add(name,`Invalid guide detail ${name}: expected 2–160 characters`);
+ if(g.hashtags!==undefined&&(!Array.isArray(g.hashtags)||g.hashtags.length>6||g.hashtags.some(tag=>typeof tag!=='string'||!/^\p{L}[\p{L}\p{N}_]{0,39}$/u.test(tag))||new Set(g.hashtags.map(t=>t.toLowerCase())).size!==g.hashtags.length))add('hashtags','Invalid guide hashtags');
+ if(g.rewardConfidence==='unknown'&&Array.isArray(g.hashtags)&&g.hashtags.some(tag=>typeof tag==='string'&&/^(?:airdrops?|аирдроп|дроп|rewards?|раздача)$/iu.test(tag)))add('hashtags','Unknown reward cannot be promoted as an airdrop hashtag');
+ // Unsafe/malformed inputs are never rendered just to discover further errors.
+ if(!problems.some(x=>x.code==='shape'||x.code==='field')){
+  for(const error of editorialStyleErrors({title:g.title,summary:g.intro,body:[g.description,...g.steps.map(s=>s.text),g.cost,g.reward,g.deadline??''].join('\n')}))add('copy',error,'copy');
+  if(modern&&plainTelegramLength(renderGuideCaption(g))>1900)add('caption','Complete guide does not fit one caption','caption');
+ }
+ if(problems.length)throw new GuideValidationError(problems);
 }
 /** Keep the exact caption of an older pending preview after a formatter upgrade. */
 export function activityGuideCaptionForVersion(g:ActivityGuidePost,version:number):string {
@@ -71,11 +90,10 @@ function stepWithLink(g:ActivityGuidePost,step:ActivityGuidePost['steps'][number
 
 /** Reference: @delabsru3207/3205/3203. Risks remain in real instructions and checker input. */
 export function activityGuideCaption(g:ActivityGuidePost):string {
- requireActivityGuidePost(g);
- // With badges removed, the caption itself must disclose every declared action.
- const disclosures={wallet:/кошел|адрес|wallet/iu,transaction:/транзакц|подпись|(?:подпис\p{L}*|подпиш\p{L}*).{0,30}(?:сообщен|запрос)|минт|апрув/iu,capital:/депозит|пополни|пополня|реальн\p{L}*.{0,12}средств|собственн\p{L}*.{0,12}(?:токен|средств)|баланс.{0,30}(?:основн\p{L}*.{0,12}сет|\bmainnet\b)|(?:\d+[,.]?\d*\s*[A-Z]{2,8}).{0,35}\bmainnet\b/iu};
- const hiddenRisks=g.steps.flatMap((step,i)=>step.risks.filter(risk=>!disclosures[risk].test(step.text)).map(risk=>`Guide step ${i+1}: describe ${risk} action explicitly in text`));
- if(hiddenRisks.length)throw Error(hiddenRisks.join('; '));
+ requireActivityGuidePost(g,true);return renderGuideCaption(g);
+}
+/** Only called after safe shape/URL validation, including during aggregate checks. */
+function renderGuideCaption(g:ActivityGuidePost):string {
  const tag=g.hashtags?.[0]??g.project.replace(/[^\p{L}\p{N}_]/gu,'').slice(0,40);
  const definition=plainInline(g.description);
  const lines=[`🔥 **${plainInline(g.title)}**`,'',highlightedLead(g.intro),'',`🌐 **Что такое ${plainInline(g.project)}?**`,definition,'','**Как поучаствовать:**',''];
@@ -91,7 +109,7 @@ export function activityGuideCaption(g:ActivityGuidePost):string {
  lines.push('',official,'',CHANNEL_FOOTER);
  const tags=g.hashtags?.length?g.hashtags:tag?[tag]:[];
  if(tags.length)lines.push(tags.map(t=>'#'+t).join(' '));
- const result=lines.join('\n');if(plainTelegramLength(result)>1900)throw Error('Complete guide does not fit one caption');return result;
+ return lines.join('\n');
 }
 
 /** Escaped text and guarded structured links, never raw model HTML. */

@@ -580,3 +580,9 @@ output limit terminates that request's entire group and rejects promptly without
 waiting for a descendant to close inherited pipes. The shared inference runtime
 and provider/model/time budgets remain unchanged. Descendant-process regression
 checks cover a launcher that exits while its child retains stdout/stderr.
+
+## Guide validation and constrained format correction
+
+The current-guide parser aggregates bounded schema, inferred action metadata, reader disclosures and caption-size issues before its single formatting retry. Schema-only validation remains available for legacy version1 pending text. Unsafe shapes and URLs are never rendered to collect cosmetic errors. Step analysis is shared by metadata and disclosure checks; it recognizes named wallets and message/payment signatures without converting browser/service actions into manual wallet steps. Capital is evaluated per clause: explicit test-faucet funds are distinguished from real deposits, fees and mainnet-balance eligibility. This heuristic never approves facts or fees.
+
+A format retry receives exact editable field paths. All unaffected values, including project, sources, reward confidence, costs and deadlines, remain fixed. A text-disclosure/length issue permits the implicated prose and dependent risk/link-label metadata to be corrected; metadata-only errors do not permit rewriting the action. Every accepted correction still passes the full independent current-guide/activity/reward/novelty check. A previous factual refusal is retained privately as rejected context through formatting errors, never treated as a fact to preserve. Provider/journal failures still stop; bounds remain two factual candidates and one format retry. No pending guide or delivery receipt is created by a failed validation.
