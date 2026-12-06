@@ -41,3 +41,5 @@ of8–1200characters, including adjacent words for a short term. This is context
 reader feedback, not a ban on English words or permission to change facts/risks.
 
 News verification distinguishes an event day from the actual first-publication timestamp. A later report may cover an earlier event; compare source availability with known first publication, never invent a publication time from the event date. Guide first-publication semantics are unchanged.
+
+Guide risk metadata uses the existing combined transaction/signature category. Research and bounded format-repair instructions explain that message signatures require transaction metadata without inventing an on-chain transaction or fee in reader copy. Validators and factual gates remain unchanged.
