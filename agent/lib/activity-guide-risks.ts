@@ -1,7 +1,7 @@
 /** Text classification only: never changes the actor, action, funds or factual approval. */
 export type GuideRisk='wallet'|'transaction'|'capital';
 const order:GuideRisk[]=['wallet','transaction','capital'];
-const wallet=/кошел\p{L}*|\b(?:metamask|subwallet|rabby|phantom|keplr|okx\s+wallet|trust\s+wallet)\b/giu;
+const wallet=/кошел\p{L}*|\b(?:wallet|metamask|subwallet|rabby|phantom|keplr|okx\s+wallet|trust\s+wallet)\b/giu;
 const actions=/(?:подключ|созда|восстан|открыва|использ|подтвержд|подтверд|отправ|сбрас|подпис|подпиш|копиру|ввод)\p{L}*/iu;
 const inspect=/^(?:в\s+\S+\s+)?(?:провер|свер|смотр|чита|изуч|встав|копир)\p{L}*/iu;
 function affirmative(text:string,re:RegExp):boolean{
@@ -21,7 +21,7 @@ export function analyzeGuideStep(text:string):{required:GuideRisk[];disclosed:Gu
   const hasWallet=affirmative(c,wallet);
   if(hasWallet){disclosed.add('wallet');if(actions.test(c))required.add('wallet');}
   const inspection=inspect.test(c)&&!/(?:подключ|подтверд|подтвержда|отправля|соверш|вносим|пополняем|оплачиваем)\p{L}*/iu.test(c);
-  const signature=affirmative(c,/(?:подпис(?!\p{L}*ся)\p{L}*|подпиш(?!\p{L}*сь)\p{L}*|подпись)\s+[^.!?;]{0,40}(?:сообщен\p{L}*|запрос\p{L}*|платеж\p{L}*|setup\s+message|message|payment)/iu);
+  const signature=affirmative(c,/(?:подпис(?!\p{L}*ся)\p{L}*|подпиш(?!\p{L}*сь)\p{L}*|подпись)\s+[^.!?;]{0,40}(?:сообщен\p{L}*|запрос\p{L}*|платеж\p{L}*|оплат\p{L}*|setup\s+message|message|payment)/iu);
   const transaction=affirmative(c,/(?:подтверд|подтвержда|отправ|соверш|созда|выполн|провед|провод|одобр)\p{L}*[^.!?;]{0,45}транзакц\p{L}*|транзакц\p{L}*[^.!?;]{0,45}(?:отправ|выполн|подтверд|подтвержда)\p{L}*|(?:минт|апрув)\p{L}*/iu);
   if(!inspection&&(signature||transaction)){required.add('transaction');disclosed.add('transaction');}
   const funding=affirmative(c,/(?:депозит|пополни|пополня|вносим|внести|оплач|платим|тратим|расходуем)\p{L}*/iu);

@@ -45,3 +45,10 @@ test('a negated real-funds qualifier cannot turn a test faucet into real capital
  expect(analyzeGuideStep('Пополняем баланс тестовыми токенами: реальные средства не нужны; затем оплачиваем комиссию в mainnet.').required).toContain('capital');
  expect(analyzeGuideStep('Получаем тестовые монеты; для крана нужны 0,001 ETH в Ethereum Mainnet.').required).toContain('capital');
 });
+
+test('real candidate button wallet and browser-signed payment wording need no invented manual action',()=>{
+ const button='Нажимаем Connect → Use a passkey → Create a passkey wallet. Passkey — вход по биометрии или PIN устройства.';
+ expect(analyzeGuideStep(button).disclosed).toContain('wallet');expect(analyzeGuideStep(button).required).not.toContain('transaction');
+ const browser='Открываем Chat, выбираем модель и отправляем запрос. Браузер автоматически подписывает оплату тестовыми FLOP.';
+ expect(analyzeGuideStep(browser).required).toEqual(['transaction']);expect(analyzeGuideStep(browser).disclosed).toContain('transaction');
+});

@@ -1,5 +1,6 @@
 import{test,expect}from'bun:test';
-import{parseActivityGuidePost,activityGuideCaption,GuideValidationError}from'../lib/activity-guide-post.ts';
+import{buildFinalText}from'../tools/approve-poll.ts';
+import{parseActivityGuidePost,activityGuideCaption,activityGuideCaptionForVersion,GUIDE_POST_VERSION,GuideValidationError}from'../lib/activity-guide-post.ts';
 import{guideFormatRepair,guideFormatRepairIssues}from'../lib/activity-guide-format-repair.ts';
 import{prepareActivityGuide,type GuideAttempt}from'../lib/activity-guide-preparation.ts';
 const base=()=>({title:'Example приглашает проверить переводы в открытой тестовой сети',project:'Example',intro:'Example открыл **тестовую сеть** для проверки переводов. Подключаем кошелёк, получаем тестовые монеты и проверяем результат операции в обозревателе.',description:'Example разрабатывает сеть для приложений с тестовым окружением, где можно проверить отправку переводов.',steps:[{text:'Переходим на сайт и читаем инструкцию тестовой сети.',url:'https://example.com/program',risks:[] as string[]},{text:'Подключаем отдельный кошелёк для тестовых операций.',risks:['wallet']},{text:'Получаем тестовые монеты в кране и проверяем баланс.',risks:[]}],cost:'Тестовые монеты без денежной стоимости',reward:'Поинты; размер выплаты не объявлен',rewardConfidence:'potential',items:[{text:'Программа',url:'https://example.com/program'},{text:'Обзор',url:'https://other.example/review'}]});
@@ -35,4 +36,13 @@ test('a forbidden format fact upgrade never reaches factual approval or pending'
  const raws=[serialize(first),serialize(bad),serialize(upgrade)],records:GuideAttempt[]=[];let calls=0,checks=0;
  await expect(prepareActivityGuide(at,[],{research:async()=>raws[calls++]!,check:async()=>{checks++;return{at,opened:2,problems:[{claim:'reward',issue:'Награда не подтверждена',severity:'block',where:'body'}]};},record:r=>records.push(r)})).rejects.toThrow('protected facts');
  expect(calls).toBe(3);expect(checks).toBe(1);expect(records.at(-1)?.error).toContain('protected facts');
+});
+
+test('current guide source label is accurate for instructions and old pending captions stay exact',()=>{
+ const g=parseActivityGuidePost(serialize(base()));const current=activityGuideCaption(g),old=activityGuideCaptionForVersion(g,2);
+ expect(GUIDE_POST_VERSION).toBe(3);expect(current).toContain('[Официальный источник](https://example.com/program)');expect(old).toBe(current.replace('[Официальный источник]','[Анонс проекта]'));
+ const pending={kind:'guide' as const,guide:g,formatPolicyVersion:2,createdAt:'2026-12-06T14:00:00Z',previewMsgId:1,dayTitle:g.title,articles:[]};
+ expect(buildFinalText(pending)).toBe(old);expect(buildFinalText({...pending,formatPolicyVersion:3})).toBe(current);
+ expect(()=>buildFinalText({...pending,formatPolicyVersion:99})).toThrow('Unsupported');
+ expect(()=>activityGuideCaptionForVersion(g,99)).toThrow('Unsupported');
 });
