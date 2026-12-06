@@ -8,7 +8,7 @@ import{researchDailyEdition as actualEdition,researchArticles}from'../tools/dail
 const researchDailyEdition:typeof actualEdition=deps=>actualEdition({...deps,batch:(excluded,hooks)=>researchArticles(excluded,{now:hooks.now,ask:deps?.ask,verify:deps?.verify,candidateCount:2,onVerified:hooks.onVerified})});
 import{EditorialCodexError}from'../lib/editorial-codex-events.ts';
 const now=Date.parse('2026-12-05T07:00:00Z');
-const passed=()=>({opened:2,at:new Date(now).toISOString(),problems:[]});
+const passed=()=>({opened:2,at:new Date(now).toISOString(),problems:[],readerCopyPassed:true});
 function article(project='Alpha'){
  const title=project==='Alpha'?'Alpha открыла тестирование нового продукта для разработчиков в публичной программе':project==='Beta'?'Beta снизила комиссию переводов токенов до одного цента для пользователей сети':'Gamma представила приложение для работы с моделями искусственного интеллекта';
  return{title,date:'2026-12-04',summary:`Команда ${project} опубликовала **условия работы продукта** и описала доступ для пользователей. В документации приведены поддерживаемые функции, стоимость операций и ограничения доступа к программе для новых участников.`,body:Array.from({length:2},()=>('Компания опубликовала условия доступа и описала возможности продукта для разработки программного обеспечения. ').repeat(4).trim()).join('\n\n'),items:[{text:'Official',url:'https://'+project.toLowerCase()+'.org/update'},{text:'News',url:'https://news.org/'+project.toLowerCase()}],sourceCount:2,emoji:'🔥'};
@@ -93,5 +93,20 @@ test('controller combines two injected two-story batches; no selection or public
    return JSON.stringify({articles:a.slice((batches-1)*2,batches*2)});
   }});
   expect(batches).toBe(2);expect(reviews).toBe(1);expect(result).toHaveLength(4);expect(loadCandidates(path,now)).toHaveLength(4);expect(existsSync(join(dir,'pending.json'))).toBe(false);
+ }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test('a cached candidate is retained privately when the reader-review protocol fails, but never selected',async()=>{
+ const{dir,path}=fixture();try{
+  const a=checkedSiteArticle(article(),passed());saveCandidates(path,[a],now);
+  await expect(researchDailyEdition({now,history:[],cachePath:path,verify:async()=>({...passed(),readerCopyPassed:false,readerCopyReviewValid:false,problems:[{claim:'review',issue:'Reader-review metadata missing',severity:'block'}]}),ask:async()=>'{"articles":[]}'})).rejects.toThrow();
+  expect(loadCandidates(path,now).map(x=>x.title)).toEqual([a.title]);expect(existsSync(join(dir,'pending.json'))).toBe(false);
+ }finally{rmSync(dir,{recursive:true,force:true});}
+});
+test('a valid negative reader review removes stale useful-copy approval from the selection pool',async()=>{
+ const{dir,path}=fixture();try{
+  saveCandidates(path,[checkedSiteArticle(article(),passed())],now);
+  await expect(researchDailyEdition({now,history:[],cachePath:path,verify:async()=>({...passed(),readerCopyPassed:false,readerCopyReviewValid:true,problems:[{claim:'copy',issue:'Repeated factual filler',severity:'block',category:'reader_copy'}]}),ask:async()=>'{"articles":[]}'})).rejects.toThrow();
+  expect(loadCandidates(path,now)).toEqual([]);
  }finally{rmSync(dir,{recursive:true,force:true});}
 });

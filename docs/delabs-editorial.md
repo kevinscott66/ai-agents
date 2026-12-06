@@ -408,7 +408,7 @@ The response must reassess the complete fact set and original source identities;
 it cannot repair only a table, invent a reference or inherit old approval flags.
 A second invalid result stops. This shares the one-verdict-correction boundary:
 there is no subsequent source-table retry, no semantic waiver and no author
-retry after final article rejection. Coverage-incomplete collections are not
+retry after final factual rejection. Coverage-incomplete collections are not
 upgraded by this structural correction.
 
 Collected sources also receive controller-owned, capture-scoped source IDs. Owner,
@@ -422,3 +422,44 @@ The first fact collector has its own research role, rather than the legacy
 already-written-article checker role. Discovery wording is an untrusted hint: a
 narrower supported angle of the same event may exclude an unconfirmed optional
 modifier. Essential access/payment/reward conditions and risks remain mandatory.
+
+## Typed source assessments and reader usefulness
+
+Source-first collection and its captured positive audit use constrained JSON
+output via the pinned Codex CLI's `--output-schema`. The ephemeral schema contains
+only controller-created source/passage/fact choices. Runtime validation checks it
+again: schema compliance is not evidence of authorship, independence or entailment.
+Every actually captured source receives an explicit assessment, including the
+original official source. `other` rows cannot contribute confirmations. Unknown,
+duplicate or missing assessments and mixed legacy URL/hash fields fail closed.
+The model references audit cells by source ID; code supplies the corresponding
+bound URL/hash before the unchanged seal, snapshot, owner and full-matrix checks.
+Final article checks still retrieve current sources without reusing the capture.
+
+The independent pre-author audit also groups all admitted claims by reader value.
+One event and at least two distinct useful details are required; paraphrases share
+a group and generic background does not count as a detail. Release, availability
+and membership in a product series cannot masquerade as three substantive claims.
+If the captured material is too thin, another source proposal is needed. It cannot
+be padded or expanded with invented implications.
+
+Daily full-copy minimum now reuses the site's canonical `BODY_MIN` (350) while
+retaining the 1,200 maximum, two-to-three paragraphs, title/lead bounds and all
+factual conditions. The shared writer system policy uses that same floor. Length
+is a bound, not a writing target. Reader-copy checks reject verification narration
+and full-sentence repetition within a field; normal headline/lead/body overlap and
+attribution of a concrete fact remain valid. The final fresh checker also returns
+a field-bound semantic copy review. Its quotation must be an exact substring of
+the same raw field or its canonical visible Markdown projection; wrong-field and
+changed-word quotations fail. This does not change literal factual source quotes.
+This is editorial assessment, not an authorship
+detector or a promise to detect every generated-text pattern.
+
+There is one shared field-only correction for initial formatting/deterministic
+copy errors or a valid copy-only refusal after facts passed. Any factual refusal
+stops the article; malformed review metadata cannot trigger an author rewrite.
+Changed copy must pass the complete current-source and reader checks again, with
+no second correction. Only a successful final result can be cached or published.
+Cached articles receive the same fresh reader check before selection; an invalid
+review protocol preserves a private candidate for a later check without approving
+it, while a valid negative reader review removes it from the usable pool.

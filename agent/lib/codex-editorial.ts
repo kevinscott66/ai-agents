@@ -24,7 +24,7 @@ export async function inspectEditorialCli(binary:string,args:string[],env:NodeJS
  }
  throw new EditorialCodexError('transport');
 }
-export type ResearchOptions = { verifiedSourceObservations?: boolean; suppliedSourceRecords?: boolean; images?: ResearchImage[] };
+export type ResearchOptions = { verifiedSourceObservations?: boolean; suppliedSourceRecords?: boolean; images?: ResearchImage[]; outputSchema?: Record<string,unknown> };
 
 /** A code-mode-only catalog hides even hosted web search when its host is disabled.
  * Use direct tools in this isolated adapter; the native capability denylist and
@@ -70,6 +70,7 @@ export async function editorialResearch(system:string,prompt:string,options:Rese
    '-c','approval_policy="never"','-c','web_search="live"','-c','project_doc_max_bytes=0','-c',`model_catalog_json=${JSON.stringify(catalogPath)}`,
    '-c','tools.update_plan.enabled=false','-c','tools.experimental_request_user_input.enabled=false',
    ...DISABLED_CODEX_FEATURES.flatMap(f=>['--disable',f])];
+  if(options.outputSchema){const schema=JSON.stringify(options.outputSchema);if(Buffer.byteLength(schema)>256*1024)throw Error('Editorial schema too large');const path=join(dir,'output-schema.json');await writeFile(path,schema,{mode:0o600});args.push('--output-schema',path);}
   const images=options.images??[];validateResearchImages(images);
   const manifest: {file:string;source:string}[]=[];
   for(const [index,image] of images.entries()) {

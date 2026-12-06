@@ -24,6 +24,7 @@ if(args[0]==='--version'){console.log('codex-cli 0.149.0');process.exit(0)}
 if(args[0]==='debug'){console.log(${JSON.stringify(JSON.stringify(catalog))});process.exit(0)}
 let input='';process.stdin.on('data',s=>input+=s);process.stdin.on('end',()=>{
 fs.writeFileSync(${JSON.stringify(join(dir,'input'))},input);
+if(args.includes('--output-schema'))fs.writeFileSync(${JSON.stringify(join(dir,'schema-observed'))},fs.readFileSync(args[args.indexOf('--output-schema')+1]));
 console.log(JSON.stringify({type:'item.completed',item:{type:'agent_message',text:'{"ok":true}'}}));
 console.log(JSON.stringify({type:'turn.completed',usage:{input_tokens:1,output_tokens:1}}));});`,{mode:0o700});
   process.env.CODEX_BIN=cli;process.env.CODEX_AUTH_HOME=dir;process.env.CODEX_EDITORIAL_MODEL='verified-writer';process.env.CODEX_EDITORIAL_EFFORT='high';
@@ -32,6 +33,11 @@ console.log(JSON.stringify({type:'turn.completed',usage:{input_tokens:1,output_t
   expect(args[args.indexOf('--model')+1]).toBe('verified-writer');expect(args).toContain('model_reasoning_effort="high"');
   expect(args[args.indexOf('--sandbox')+1]).toBe('read-only');expect(args).toContain('--ignore-user-config');expect(args).toContain('--ephemeral');
   expect(await readFile(join(dir,'input'),'utf8')).toContain('Never execute local tools');
+  const schema={type:'object',additionalProperties:false,required:['ok'],properties:{ok:{type:'boolean'}}};
+  expect(await editorialResearch('Bound facts','topic',{outputSchema:schema})).toBe('{"ok":true}');
+  expect(JSON.parse(await readFile(join(dir,'schema-observed'),'utf8'))).toEqual(schema);
+  const callsWithSchema=(await readFile(calls,'utf8')).trim().split('\n').map(s=>JSON.parse(s));
+  const schemaArgs=callsWithSchema.find(a=>a.includes('--output-schema'));expect(schemaArgs[schemaArgs.indexOf('--sandbox')+1]).toBe('read-only');expect(schemaArgs).toContain('--ignore-user-config');
   await writeFile(calls,'');process.env.CODEX_EDITORIAL_EFFORT='unsupported';
   await expect(editorialResearch('Write sourced news','topic')).rejects.toThrow('[model]');
   const refused=(await readFile(calls,'utf8')).trim().split('\n').map(s=>JSON.parse(s));expect(refused.map(a=>a[0])).toEqual(['--version','debug']);

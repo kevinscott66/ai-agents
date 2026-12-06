@@ -3,6 +3,7 @@ import {plainInline,itemEmoji,ruDate,primarySourceLink} from './delabs-text.ts';
 import {CHANNEL_FOOTER} from './channel-footer.ts';
 import {plainTelegramLength} from './telegram-format.ts';
 import {editorialStyleErrors} from './editorial-style.ts';
+import{BODY_MIN}from'./site-editorial-state.ts';
 export const CHANNEL_SPEC_VERSION=1;
 export const CHANNEL_MAX_PLAIN=1900;
 export interface DailyStory {title:string;date:string;summary:string;body:string;items:{text:string;url:string}[];emoji?:string;}
@@ -13,7 +14,7 @@ export function dailyCopyIssues(a:DailyStory):DailyCopyIssue[]{
  const bad:DailyCopyIssue[]=[];const lead=plainInline(a.summary).trim();
  if(plainInline(a.title).trim().length<70||plainInline(a.title).trim().length>130)bad.push({field:'title',message:'ТЗ: заголовок должен содержать70–130знаков'});
  if(lead.length<180||lead.length>340)bad.push({field:'summary',message:'ТЗ: описание пункта должно содержать180–340знаков'});
- if(a.body.length<600||a.body.length>1200||a.body.trim().split(/\n\s*\n/).length<2||a.body.trim().split(/\n\s*\n/).length>3)bad.push({field:'body',message:'ТЗ: полный материал600–1200знаков,2–3абзаца'});
+ if(a.body.length<BODY_MIN||a.body.length>1200||a.body.trim().split(/\n\s*\n/).length<2||a.body.trim().split(/\n\s*\n/).length>3)bad.push({field:'body',message:`ТЗ: полный материал${BODY_MIN}–1200знаков,2–3абзаца`});
  const unsafe=/https?:\/\/|(?:javascript|data|vbscript):|<[^>]*>|\[[^\]]+\]\(/iu;
  if(unsafe.test(a.title+' '+a.summary)){
   const fields=(['title','summary']as const).filter(field=>unsafe.test(a[field]));

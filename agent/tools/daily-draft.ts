@@ -505,10 +505,10 @@ export async function researchDailyEdition(deps:{history?:string[];cachePath?:st
   const eventWindow={from:new Date(now-24*HOUR_MS).toISOString().slice(0,10),to:new Date(now).toISOString().slice(0,10)};
   // Cached receipts are consistency stamps, never permission to bypass current facts.
   for(const a of [...retained]){
-    const verdict=await verify({...a,requireEvent:true,requireIndependentSources:true,eventWindow,priorPublications:relatedPublications(a.title,history.map((title,i)=>({id:String(i),title})))});
-    if(verdict.opened>0&&!blocking(verdict.problems).length){
+    const verdict=await verify({...a,requireEvent:true,requireIndependentSources:true,requireReaderCopyQuality:true,eventWindow,priorPublications:relatedPublications(a.title,history.map((title,i)=>({id:String(i),title})))});
+    if(verdict.opened>0&&!blocking(verdict.problems).length&&verdict.readerCopyPassed===true){
       const checked=checkedSiteArticle(a,verdict);initial.push(checked);retained=retained.map(x=>x===a?checked:x);saveCandidates(cachePath,retained,clock());
-    }else if(verdict.opened>0){retained=retained.filter(x=>x!==a);attempted.push(a.title);saveCandidates(cachePath,retained,clock());}
+    }else if(verdict.opened>0&&verdict.readerCopyReviewValid!==false){retained=retained.filter(x=>x!==a);attempted.push(a.title);saveCandidates(cachePath,retained,clock());}
   }
   const preserve=(a:DraftArticle)=>{retained=[a,...retained.filter(x=>x.title!==a.title)];saveCandidates(cachePath,retained,clock());};
   return researchAutonomousEdition(history,{
