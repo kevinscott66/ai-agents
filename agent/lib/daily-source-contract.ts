@@ -62,7 +62,7 @@ function matches(s:Schema,v:any):boolean{
 export function sourceContractData(parsed:Record<string,unknown>,capture:SourceCapture,items:{url:string}[],evidence?:RepairEvidence):Record<string,unknown>{
  const schema=sourceContractSchema(capture,items,evidence),ctx=context(capture,items);
  // Parent extends the audit schema with a quality contract; it validates its semantics separately.
- const local=evidence?{...schema,properties:{...schema.properties,editorial_sufficiency:{}}}:schema;
+ const local=evidence?{...schema,properties:{...schema.properties,editorial_sufficiency:{},parent_condition_audit:{}}}:schema;
  if(!matches(local,parsed))fail();
  const p=parsed as Record<string,any>,assessed=new Map<string,any>();
  if(new Set(p.sources_opened).size!==p.sources_opened.length)fail();

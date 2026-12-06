@@ -18,22 +18,34 @@ const factId=(f:Omit<RepairFact,'id'>)=>'fact-'+sha(f).slice(0,24);
 const seal=(e:Omit<RepairEvidence,'repairKey'>)=>sha(e);
 
 /** A global verdict cannot stand in for one row per exact fact and source snapshot. */
-export function positiveAudit(parsed:Record<string,unknown>,e:RepairEvidence,owners:ReadonlyMap<string,string>,observations:ReadonlyMap<string,{text:string;retrievedAt:string}>,allowRefinement=false):{errors:string[];refined?:RepairEvidence}{
+export function positiveAudit(parsed:Record<string,unknown>,e:RepairEvidence,owners:ReadonlyMap<string,string>,observations:ReadonlyMap<string,{text:string;retrievedAt:string}>,allowRefinement=false):{errors:string[];refined?:RepairEvidence;recollectionEligible?:true}{
  const errors:string[]=[],rows=parsed.fact_audit;
- if(parsed.fact_audit_key!==e.repairKey||parsed.material_conditions_complete!==true||parsed.primary_source_official!==true||parsed.event_supported!==true||parsed.event_date!==e.eventDate||!Array.isArray(rows)||rows.length!==e.facts.length)return{errors:['Missing bound fact/source coverage, event or material conditions']};
+ if(parsed.fact_audit_key!==e.repairKey||typeof parsed.material_conditions_complete!=='boolean'||parsed.primary_source_official!==true||parsed.event_supported!==true||parsed.event_date!==e.eventDate||!Array.isArray(rows)||rows.length!==e.facts.length)return{errors:['Missing bound fact/source coverage, event or material conditions']};
  const {repairKey,...value}=e;
  if(seal(value)!==repairKey||!e.facts.every(({id,...f})=>id===factId(f)))return{errors:['Invalid evidence seal']};
+ const recoveryAvailable=allowRefinement;
+ if(!parsed.material_conditions_complete){errors.push('Missing bound fact/source coverage, event or material conditions');allowRefinement=false;}
+ let eventCount=0,eventCoreSupported=true,eventPrimaryFull=false;
+ const eventFullOwners=new Set<string>();
  const seen=new Set<string>(),removable=new Map<string,Set<string>>();let partial=false;
  for(const raw of rows){
   if(!keys(raw,['fact_id','sources'])||typeof raw.fact_id!=='string'||seen.has(raw.fact_id))return{errors:['Unknown or repeated audit fact']};
   const f=e.facts.find(f=>f.id===raw.fact_id);if(!f||!Array.isArray(raw.sources)||raw.sources.length!==f.supports.length)return{errors:['Incomplete audit source coverage']};
   seen.add(f.id);const urls=new Set<string>(),fragments=new Set<string>();
+  if(f.event){eventCount++;if(!f.required)eventCoreSupported=false;}
   for(const s of raw.sources){
    if(!keys(s,['url','snapshot_hash','status','unsupported_fragments','reason'])||typeof s.url!=='string'||urls.has(s.url)||typeof s.reason!=='string'||s.reason.length<5||s.reason.length>1200||!Array.isArray(s.unsupported_fragments)||s.unsupported_fragments.length>8)return{errors:['Malformed source entailment row']};
    const bound=f.supports.find(b=>b.url===s.url),observed=observations.get(s.url),owner=e.sources.find(x=>x.url===s.url)?.owner;
    if(!bound||s.snapshot_hash!==bound.snapshotHash||!observed||sha(normalizeQuote(observed.text))!==bound.snapshotHash||!normalizeQuote(observed.text).includes(bound.quote)||normalizeOwner(owners.get(s.url)??'')!==owner)return{errors:['Source observation, snapshot or owner binding changed']};
    urls.add(s.url);
    if(!['full','partial','unsupported','contradicted','unknown'].includes(s.status)||s.status==='full'&&s.unsupported_fragments.length)return{errors:['Inconsistent source entailment status']};
+   if(f.event){
+    if(!['full','partial'].includes(s.status))eventCoreSupported=false;
+    if(s.status==='full'){
+     const normalizedOwner=normalizeOwner(owner??'');if(!normalizedOwner)eventCoreSupported=false;else eventFullOwners.add(normalizedOwner);
+     if(s.url===e.sources[0]?.url)eventPrimaryFull=true;
+    }
+   }
    if(s.status!=='full'){
     partial=true;errors.push(f.id+': '+s.url+' '+s.status+' '+s.reason);
     if(s.status!=='partial'||!s.unsupported_fragments.length)allowRefinement=false;
@@ -46,9 +58,13 @@ export function positiveAudit(parsed:Record<string,unknown>,e:RepairEvidence,own
   }
   if(fragments.size)removable.set(f.id,fragments);
  }
- if(!partial)return{errors};
- // Narrow only the exact identified optional fragments. Required non-event conditions stay verbatim.
+ const negative=()=>({errors,...(recoveryAvailable&&e.parentKey===undefined&&errors.length>0&&day(e.eventDate)&&eventCount===1&&eventCoreSupported&&eventPrimaryFull&&eventFullOwners.size>=2?{recollectionEligible:true as const}:{})});
+ if(!partial&&!errors.length)return{errors};
+ // Malformed refinement feedback cannot open a producer-recollection path either.
  const changes=parsed.fact_refinements;
+ if(changes!==undefined&&(!Array.isArray(changes)||changes.length>e.facts.length||new Set(changes.map(r=>r?.fact_id)).size!==changes.length||changes.some(r=>!keys(r,['fact_id','text'])||typeof r.fact_id!=='string'||!e.facts.some(f=>f.id===r.fact_id)||typeof r.text!=='string'||r.text.length<20||r.text.length>600||/[\p{Cc}\p{Cf}<>`*\[\]{}]/u.test(r.text))))return{errors};
+ if(!partial||!allowRefinement||!changes?.length)return negative();
+ // Narrow only the exact identified optional fragments. Required non-event conditions stay verbatim.
  if(!allowRefinement||!Array.isArray(changes)||changes.length!==removable.size||!changes.length)return{errors};
  const updated=new Map<string,string>();
  for(const change of changes){

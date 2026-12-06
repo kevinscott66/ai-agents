@@ -55,3 +55,53 @@ test('real checker aggregate true without a bound matrix fails closed, not a wri
   ask:async()=>JSON.stringify({problems:[],sources_opened:urls,independent_sources:urls.map((url,i)=>({url,publisher:'Publisher'+i,owner:'owner'+i})),primary_source_official:true,all_claims_cross_checked:true,event_supported:true,event_date:subject.date,event_evidence_url:urls[0]}),
  });expect(v.positiveAuditKey).toBeUndefined();expect(v.problems.some(p=>p.severity==='block'&&p.issue.includes('Пофактная'))).toBe(true);
 });
+
+/** Synthetic analogue of the actual three-source event + non-event material overclaim. */
+function recollectionFixture(sameFullOwner=false){
+ const three=[...urls,'https://example.org/report'],ownerMap=new Map(three.map((url,i)=>[url,sameFullOwner&&i===1?'owner0':'owner'+i]));
+ const observed=new Map(three.map((url,i)=>[url,{text:quotes[i%2],retrievedAt:'2026-12-05T18:13:17.346Z'}]));
+ const e=repairEvidenceFrom({primary_source_official:true,repair_same_event:true,repair_coverage_complete:true,repair_event_supported:true,repair_event_date:subject.date,repair_facts:[
+  {text:'Qwen опубликовала модель с открытыми весами для разработчиков.',event:true,required:true},
+  {text:'Стандарты не содержат обнаруженных слабостей и усилили защищённость модели.',event:false,required:true},
+  {text:'При использовании модели необходимо соблюдать применимые условия лицензии.',event:false,required:true},
+ ].map(f=>({...f,source_urls:three,supports:three.map(url=>({url,quote:observed.get(url)!.text}))}))},{...subject,items:three.map(url=>({url,text:'Source'}))},ownerMap,observed)!;
+ const m=matrix(e);m.material_conditions_complete=false;
+ m.fact_audit[0].sources[2].status='partial';m.fact_audit[0].sources[2].unsupported_fragments=[{text:'для разработчиков',role:'optional_detail'}];
+ m.fact_audit[1].sources[1].status='partial';m.fact_audit[1].sources[1].unsupported_fragments=[{text:'не содержат обнаруженных слабостей',role:'material_condition'},{text:'усилили',role:'material_condition'}];
+ return{e,m,ownerMap,observed};
+}
+test('a complete negative matrix may authorize research only with two full event owners including the official first',()=>{
+ const{e,m,ownerMap,observed}=recollectionFixture(),before=JSON.stringify({e,m});
+ const result=positiveAudit(m,e,ownerMap,observed,true);
+ expect(result.errors.length).toBeGreaterThan(1);expect(result.recollectionEligible).toBe(true);expect(result.refined).toBeUndefined();
+ expect(m.material_conditions_complete).toBe(false);expect(JSON.stringify({e,m})).toBe(before);
+ expect(positiveAudit(m,e,ownerMap,observed,false).recollectionEligible).toBeUndefined();
+ const full=matrix(e);expect(positiveAudit(full,e,ownerMap,observed,true)).toEqual({errors:[]});
+ const materialOnly={...full,material_conditions_complete:false};const r=positiveAudit(materialOnly,e,ownerMap,observed,true);
+ expect(r.errors.length).toBeGreaterThan(0);expect(r.recollectionEligible).toBe(true);expect(r.refined).toBeUndefined();
+});
+test('protocol, fragment, date, snapshot, owner and insufficient event evidence never authorize recollection',()=>{
+ const{e,m,ownerMap,observed}=recollectionFixture();
+ for(const mutate of [
+  (x:any)=>x.fact_audit.pop(),(x:any)=>x.fact_audit[1].sources.pop(),(x:any)=>x.fact_audit[1]=x.fact_audit[0],
+  (x:any)=>x.fact_audit[1].sources[0].url='https://foreign.example/report',(x:any)=>x.fact_audit[1].sources[0].snapshot_hash='foreign',
+  (x:any)=>x.fact_audit[1].sources[0].status='bad',(x:any)=>x.fact_audit[1].sources[0].unsupported_fragments=[{text:'Стандарты',role:'optional_detail'}],
+  (x:any)=>x.fact_audit[1].sources[1].unsupported_fragments[0].text='invented fragment',(x:any)=>x.fact_audit[1].sources[1].unsupported_fragments[0].role='bad',
+  (x:any)=>x.primary_source_official=false,(x:any)=>x.event_supported=false,(x:any)=>x.event_date='2026-12-05',
+  (x:any)=>x.fact_audit[0].sources[1].status='partial',
+  (x:any)=>{x.fact_audit[0].sources[0].status='partial';x.fact_audit[0].sources[2].status='full';x.fact_audit[0].sources[2].unsupported_fragments=[];},
+  (x:any)=>x.fact_refinements=[{fact_id:'unknown',text:'An unbound revised fact about the event.'}],
+ ]){const x=structuredClone(m);mutate(x);const result=positiveAudit(x,e,ownerMap,observed,true);expect(result.errors.length).toBeGreaterThan(0);expect(result.recollectionEligible).toBeUndefined();}
+ for(const status of ['unsupported','contradicted','unknown']){const x=structuredClone(m);x.fact_audit[0].sources[2].status=status;expect(positiveAudit(x,e,ownerMap,observed,true).recollectionEligible).toBeUndefined();}
+ for(const material of [undefined,null,'false',0])expect(positiveAudit({...m,material_conditions_complete:material},e,ownerMap,observed,true).recollectionEligible).toBeUndefined();
+ const changed=new Map(observed);changed.set(urls[0],{...changed.get(urls[0])!,text:quotes[0]+' Correction retained outside the quoted passage.'});expect(positiveAudit(m,e,ownerMap,changed,true).recollectionEligible).toBeUndefined();
+ const changedOwner=new Map(ownerMap);changedOwner.set(urls[1],'unbound-owner');expect(positiveAudit(m,e,changedOwner,observed,true).recollectionEligible).toBeUndefined();
+ expect(positiveAudit(m,{...e,repairKey:'forged'},ownerMap,observed,true).recollectionEligible).toBeUndefined();
+ const same=recollectionFixture(true);expect(positiveAudit(same.m,same.e,same.ownerMap,same.observed,true).recollectionEligible).toBeUndefined();
+});
+test('literal refinement keeps precedence and can never be combined with a recollection authorization',()=>{
+ const e=evidence(),m=partial(e),r=positiveAudit(m,e,owners,observations,true);
+ expect(r.refined).toBeDefined();expect(r.recollectionEligible).toBeUndefined();expect(r.errors.length).toBeGreaterThan(0);
+ expect(positiveAudit({...m,material_conditions_complete:false},e,owners,observations,true).refined).toBeUndefined();
+ const child=r.refined!;expect(positiveAudit({...matrix(child),material_conditions_complete:false},child,owners,observations,true).recollectionEligible).toBeUndefined();
+});

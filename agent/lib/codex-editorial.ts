@@ -10,6 +10,7 @@ import {validateResearchImages,type ResearchImage} from './editorial-images.ts';
 import {EditorialCodexEvents, EditorialCodexError} from './editorial-codex-events.ts';
 const exec=promisify(execFile);
 export const EDITORIAL_PREFLIGHT_TIMEOUT_MS=30000;
+export const EDITORIAL_REQUEST_TIMEOUT_MS=240000;
 export const EDITORIAL_PREFLIGHT_ATTEMPTS=2;
 type CliRunner=(binary:string,args:string[],options:{env:NodeJS.ProcessEnv;timeout:number;maxBuffer:number})=>Promise<{stdout:string;stderr:string}>;
 /** A CLI preflight failure belongs to the provider lane, not to the article.
@@ -86,7 +87,7 @@ export async function editorialResearch(system:string,prompt:string,options:Rese
    let pending='',size=0,stderr='',failure:Error|undefined;
    const events=new EditorialCodexEvents();
    const stop=(e:Error)=>{failure??=e;child.kill('SIGKILL');};
-   const timer=setTimeout(()=>stop(new Error('Editorial Codex timeout')),240000);
+   const timer=setTimeout(()=>stop(new Error('Editorial Codex timeout')),EDITORIAL_REQUEST_TIMEOUT_MS);
    const parse=(line:string)=>{if(!line.trim())return;try{
     events.accept(JSON.parse(line));
    }catch(e){stop(e instanceof Error?e:new Error('Invalid Codex event'));}};

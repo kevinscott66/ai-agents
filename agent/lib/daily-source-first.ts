@@ -11,11 +11,12 @@ import{dailyAdmissionErrors}from'./daily-admission.ts';
 import{checkedSiteArticle}from'./channel-site-publication.ts';
 import{DAILY_COPY_POLICY,NoFreshDailyArticlesError}from'./autonomous-digest.ts';
 import{evidenceMatches,repairWriterInput,repairedArticle,repairEntries,applyRepairFormatPatch,type RepairEvidence}from'./daily-repair-evidence.ts';
-import{captureRecords,type SourceCapture}from'./daily-source-capture.ts';
+import{captureRecords,captureRemainingMs,type SourceCapture}from'./daily-source-capture.ts';
 import type{Checkable,FactVerdict}from'./fact-check.ts';
 import type{DraftArticle}from'./daily-draft-format.ts';
 import type{editorialResearch}from'./codex-editorial.ts';
-import{DAY_MS}from'./time-constants.ts';
+import{DAY_MS,MINUTE_MS}from'./time-constants.ts';
+import{EDITORIAL_REQUEST_TIMEOUT_MS}from'./codex-editorial.ts';
 import{EDITORIAL_STYLE_GUIDE}from'./editorial-style.ts';
 const blocked=(v:FactVerdict)=>v.opened<1||v.problems.some(p=>p.severity==='block');
 const keys=(v:unknown,names:string[])=>!!v&&typeof v==='object'&&!Array.isArray(v)&&JSON.stringify(Object.keys(v).sort())===JSON.stringify(names.sort());
@@ -54,10 +55,15 @@ export async function researchSourceFirstArticles(published:string[],deps:{
   if(!e||!capture||!evidenceMatches(subject,e)){console.warn('[daily-facts] No usable source-bound facts: '+p.title+' '+JSON.stringify(collected.evidenceDiagnostics??collected.problems));continue;}
   captureRecords(capture,e.sources);
   const parent=e;
-  const audit=(bundle:RepairEvidence,allowPositiveRefinement:boolean)=>deps.verify({title:bundle.facts.find(f=>f.event)!.text,date:bundle.eventDate,body:bundle.facts.map(f=>f.text).join('\n\n'),items:bundle.sources,
-   requireEvent:true,requireIndependentSources:true,requireEditorialUsefulness:true,eventWindow,priorPublications:subject.priorPublications,requiredRepairFacts:bundle.facts.filter(f=>f.required).map(f=>f.text),positiveFactsForAudit:bundle.facts,positiveEvidenceForAudit:bundle,allowPositiveRefinement,...(bundle.parentKey?{positiveParentFactsForAudit:parent.facts}:{})},capture);
-  let verdict=await audit(e,true);
-  if(verdict.refinedEvidence?.parentKey===e.repairKey&&evidenceMatches(subject,verdict.refinedEvidence)){e=verdict.refinedEvidence;verdict=await audit(e,false);}
+  const audit=(bundle:RepairEvidence,allowPositiveRefinement:boolean,recompiled=false)=>deps.verify({title:bundle.facts.find(f=>f.event)!.text,date:bundle.eventDate,body:bundle.facts.map(f=>f.text).join('\n\n'),items:bundle.sources,
+   requireEvent:true,requireIndependentSources:true,requireEditorialUsefulness:true,eventWindow,priorPublications:subject.priorPublications,requiredRepairFacts:bundle.facts.filter(f=>f.required).map(f=>f.text),positiveFactsForAudit:bundle.facts,positiveEvidenceForAudit:bundle,allowPositiveRefinement,...(bundle.parentKey||recompiled?{positiveParentFactsForAudit:parent.facts}:{}),...(recompiled?{recompiledParentFacts:parent.facts}:{})},capture);
+  let corrected=collected.collectionCorrected===true,verdict=await audit(e,!corrected);
+  if(!corrected&&verdict.refinedEvidence?.parentKey===e.repairKey&&evidenceMatches(subject,verdict.refinedEvidence)){corrected=true;e=verdict.refinedEvidence;verdict=await audit(e,false);}
+  if(!corrected&&verdict.recollectionEligible===true&&captureRemainingMs(capture,subject.items!)>=2*EDITORIAL_REQUEST_TIMEOUT_MS+MINUTE_MS){
+   const revised=await deps.verify({...subject,sourceCollectionRevision:{previous:parent,problems:verdict.problems}},capture);const next=revised.repairEvidence;
+   if(next&&revised.sourceCapture===capture&&evidenceMatches(subject,next)&&next.eventDate===parent.eventDate){e=next;verdict=await audit(e,false,true);}
+   else{console.warn('[daily-facts] Full fact recompilation refused: '+p.title);continue;}
+  }
   if(blocked(verdict)||verdict.positiveAuditKey!==e.repairKey||verdict.editorialFactsReady!==true){console.warn('[daily-facts] Independent fact audit refused: '+p.title+' '+JSON.stringify(verdict.problems));continue;}
   admitted.push({subject,evidence:e,emoji:ITEM_EMOJI[pindex%ITEM_EMOJI.length]});
  }

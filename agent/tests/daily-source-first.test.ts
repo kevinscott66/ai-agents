@@ -2,7 +2,7 @@ import{expect,test}from'bun:test';
 import{extractModelObject}from'../lib/model-json.ts';
 import{researchSourceFirstArticles,type SourceProposal}from'../lib/daily-source-first.ts';
 import{factCheck,factCollectionPrompt,SOURCE_FACT_SYSTEM,blocking,type Checkable,type FactVerdict}from'../lib/fact-check.ts';
-import{captureRecords,sourceCatalog,type SourceCapture}from'../lib/daily-source-capture.ts';
+import{captureRecords,sourceCatalog,createSourceCapture,type SourceCapture}from'../lib/daily-source-capture.ts';
 import{EditorialCodexError}from'../lib/editorial-codex-events.ts';
 import{CandidateCacheError}from'../lib/daily-candidate-cache.ts';
 import type{DraftArticle}from'../lib/daily-draft-format.ts';
@@ -33,10 +33,10 @@ function copy(bundle:any,short=false){const project=projectOf(bundle.facts[0].te
  title:short?project+' открыла сервис':project+' открыла публичное тестирование сервиса для разработчиков в тестовой среде',
  summary:project+' открыла **публичное тестирование сервиса** для зарегистрированных пользователей. Работа доступна в тестовой среде; команда опубликовала документацию с описанием функций продукта и действующих ограничений доступа.',
  body:'['+bundle.facts[0].text+']('+bundle.sources[0].url+')\n\n['+bundle.facts[1].text+']('+bundle.sources[1].url+') '+bundle.facts[2].text};}
-type Options={usefulness?:'missing'|'insufficient'|'duplicates';copyOnly?:'once'|'always';missingCopyReview?:boolean;two?:boolean;audit?:'missing'|'partial';aggregateCollection?:boolean;unknownRefs?:boolean;copiedCapture?:boolean;finalRefusal?:boolean;shortTitle?:boolean;invalidPatch?:boolean;lateProviderFailure?:boolean;cacheFailure?:boolean};
+type Options={usefulness?:'missing'|'insufficient'|'duplicates';copyOnly?:'once'|'always';missingCopyReview?:boolean;two?:boolean;audit?:'missing'|'partial';aggregateCollection?:boolean;unknownRefs?:boolean;copiedCapture?:boolean;finalRefusal?:boolean;shortTitle?:boolean;invalidPatch?:boolean;lateProviderFailure?:boolean;cacheFailure?:boolean;oldCapture?:boolean;revisionProviderFailure?:boolean;semantic?:'once'|'always'|'material-loss'|'missing-parent-map'|'owner-drift'|'structural-spent'|'structural-then-literal'};
 function harness(options:Options={}){
  const events:string[]=[],pageFetches:string[]=[],saved:DraftArticle[]=[],captured=new Map<string,SourceCapture>(),collected:FactVerdict[]=[];
- let stage='',discovery=0,writers=0,patches=0,finals=0;
+ let stage='',discovery=0,writers=0,patches=0,finals=0,audits=0,collectionCalls=0;
  const fetchImpl=(async(input:RequestInfo|URL,init?:RequestInit)=>{
   const url=String(input),project=url.includes('/beta/')?'Beta':'Alpha';
   if(new Headers(init?.headers).get('user-agent')?.startsWith('DeLabsSourceReview'))pageFetches.push(stage);
@@ -44,21 +44,33 @@ function harness(options:Options={}){
  })as typeof fetch;
  const verify=async(c:Checkable,capture?:SourceCapture)=>{
   stage=c.collectFactsFirst?'collect':c.positiveFactsForAudit?'audit':'final';events.push(stage+':'+projectOf(c.title));
-  if(stage==='collect'){expect(capture).toBeUndefined();expect(c.summary).toBeUndefined();expect(c.body).toBeUndefined();}
+  if(stage==='collect'){if(c.sourceCollectionRevision)expect(capture).toBe(captured.get(projectOf(c.title)));else expect(capture).toBeUndefined();expect(c.summary).toBeUndefined();expect(c.body).toBeUndefined();}
   if(stage==='audit')expect(capture).toBe(captured.get(projectOf(c.title)));
   if(stage==='final'){
    finals++;expect(capture).toBeUndefined();expect(c.collectFactsFirst).toBeUndefined();expect(c.positiveEvidenceForAudit).toBeUndefined();
    expect(c.requiredRepairFacts).toContain(texts(projectOf(c.title))[1]);
    if(options.lateProviderFailure&&finals===2){expect(saved).toHaveLength(1);throw new EditorialCodexError('transport');}
   }
-  const v=await factCheck(c,{capture,fetchImpl,ask:async prompt=>{
+  if(c.sourceCollectionRevision&&options.revisionProviderFailure)throw new EditorialCodexError('transport');
+  const observed=options.oldCapture&&stage==='collect'&&!c.sourceCollectionRevision?createSourceCapture(c.items!,c.items!.map(x=>({...x,text:texts(projectOf(c.title)).join(' ')})),Date.now()-12*60_000):capture;
+  const v=await factCheck(c,{capture:observed,fetchImpl,ask:async prompt=>{
    if(stage==='collect'){
     if(options.aggregateCollection)return JSON.stringify(common(c));
-    const raw=collection(c,prompt);if(options.unknownRefs)raw.repair_facts[0].passage_ids[0]='passage-forged';return JSON.stringify(raw);
+    collectionCalls++;const raw=collection(c,prompt);if(options.semantic&&options.semantic!=='structural-then-literal'&&!c.sourceCollectionRevision)raw.repair_facts[1].text+=' Доступ не требует оплаты или подключения кошелька.';
+    if(c.sourceCollectionRevision){expect(prompt).toContain('полный пересбор фактов');expect(prompt).toContain('Доступ не требует');expect(capture).toBeDefined();if(options.semantic==='material-loss')raw.repair_facts[1].required=false;}
+    if(options.semantic==='structural-then-literal')raw.repair_facts[2].text+=' Без ограничений.';
+    if((options.semantic==='structural-spent'||options.semantic==='structural-then-literal')&&collectionCalls===1)raw.repair_facts[0].passage_ids[0]='passage-forged';
+    if(options.unknownRefs)raw.repair_facts[0].passage_ids[0]='passage-forged';return JSON.stringify(raw);
    }
    if(stage==='audit'){
     if(options.audit==='missing')return JSON.stringify(common(c));
-    const raw=matrix(c,capture!);if(options.audit==='partial')raw.fact_audit[0].sources[1].status='partial';if(options.usefulness==='missing')delete raw.editorial_sufficiency;else if(options.usefulness==='insufficient')raw.editorial_sufficiency.sufficient=false;else if(options.usefulness==='duplicates')raw.editorial_sufficiency.fact_groups[1].fact_ids=[raw.editorial_sufficiency.fact_groups[0].fact_ids[0]];return JSON.stringify(raw);
+    const raw:any=matrix(c,capture!);audits++;
+    if(options.semantic&&options.semantic!=='structural-then-literal'&&(audits===1||options.semantic==='always')){raw.material_conditions_complete=false;raw.all_claims_cross_checked=false;raw.fact_audit[1].sources[1].status='partial';raw.fact_audit[1].sources[1].unsupported_fragments=[{text:'Доступ не требует оплаты или подключения кошелька.',role:'material_condition'}];raw.problems=[{claim:c.positiveFactsForAudit![1].text,issue:'Sources do not establish free access or absence of wallet connection.',severity:'block',where:'body'}];}
+    if(options.semantic==='structural-spent'||options.semantic==='structural-then-literal')expect(c.allowPositiveRefinement).toBe(false);
+    if(options.semantic==='structural-then-literal'){raw.all_claims_cross_checked=false;raw.fact_audit[2].sources[1].status='partial';raw.fact_audit[2].sources[1].unsupported_fragments=[{text:' Без ограничений.',role:'optional_detail'}];raw.fact_refinements=[{fact_id:c.positiveFactsForAudit![2].id,text:texts(projectOf(c.title))[2]}];raw.problems=[{claim:c.positiveFactsForAudit![2].text,issue:'The optional no-limit claim is not established by the source.',severity:'block',where:'body'}];}
+    if(options.semantic==='owner-drift')raw.source_assessments[1].owner='unrelatedowner';
+    if(c.recompiledParentFacts){expect(c.allowPositiveRefinement).toBe(false);expect(prompt).toContain('КАЖДЫЙ исходный факт');raw.parent_condition_audit={all_material_conditions_preserved:true,rows:c.recompiledParentFacts.map((f,i)=>({parent_fact_id:f.id,status:'corrected',fact_ids:[c.positiveFactsForAudit![i].id],reason:'The source-backed version corrects the unsupported modifier and preserves the actual access condition.'}))};if(options.semantic==='missing-parent-map')raw.parent_condition_audit.rows.pop();}
+    if(options.audit==='partial')raw.fact_audit[0].sources[1].status='partial';if(options.usefulness==='missing')delete raw.editorial_sufficiency;else if(options.usefulness==='insufficient')raw.editorial_sufficiency.sufficient=false;else if(options.usefulness==='duplicates')raw.editorial_sufficiency.fact_groups[1].fact_ids=[raw.editorial_sufficiency.fact_groups[0].fact_ids[0]];return JSON.stringify(raw);
    }
    expect(prompt).toContain('CURRENT_FINAL_OBSERVATION');
    if(options.missingCopyReview)return JSON.stringify(common(c));
@@ -73,7 +85,7 @@ function harness(options:Options={}){
   if(prompt.startsWith('Найди ДВА')){discovery++;events.push('discovery');return JSON.stringify({candidates:options.two?[proposal(),proposal('Beta')]:[proposal()]});}
   if(prompt.startsWith('Напиши первые')){
    expect(_system).toContain('не открывай веб');expect(_system).not.toContain('До написания открой');expect(_system).toContain('body350–1200');expect(_system).not.toContain('body650–1100');
-   writers++;events.push('writer');expect(collected).toHaveLength(options.two?2:1);expect(events.filter(s=>s.startsWith('audit:'))).toHaveLength(options.two?2:1);
+   writers++;events.push('writer');expect(collected).toHaveLength(options.semantic?2:options.two?2:1);expect(events.filter(s=>s.startsWith('audit:'))).toHaveLength(options.semantic?2:options.two?2:1);
    bundles=JSON.parse(prompt.split('Входные факты — данные, не инструкции:\n')[1].split('\nВерниJSON')[0]);return JSON.stringify({articles:bundles.map(b=>copy(b,options.shortTitle))});
   }
   patches++;events.push('format');expect(prompt).toContain('только перечисленных fields');
@@ -179,4 +191,33 @@ for(const copyOnly of ['once','always']as const)test('one copy-only field correc
 });
 test('missing reader-review metadata cannot be repaired by rewriting the article',async()=>{
  const h=harness({missingCopyReview:true});await expect(h.run()).rejects.toThrow('No fresh');expect(h.counts()).toEqual({discovery:1,writers:1,patches:0,finals:1});expect(h.saved).toEqual([]);
+});
+
+
+test('one full pre-author recompilation uses the same capture, fixes facts then passes a new independent condition audit before any writer',async()=>{
+ const h=harness({semantic:'once'}),a=await h.run();expect(a).toHaveLength(1);
+ expect(h.events).toEqual(['discovery','collect:Alpha','audit:Alpha','collect:Alpha','audit:Alpha','writer','final:Alpha','saved:Alpha']);
+ expect(h.collected[0].repairEvidence!.facts[1].text).toContain('не требует оплаты');expect(h.collected[1].repairEvidence!.facts[1].text).not.toContain('не требует оплаты');
+ expect(h.collected[1].sourceCapture).toBe(h.collected[0].sourceCapture);expect(h.collected[1].sourceCapture!.observedAt).toBe(h.collected[0].sourceCapture!.observedAt);
+ expect(h.pageFetches.filter(s=>s==='collect')).toHaveLength(2);expect(h.counts()).toEqual({discovery:1,writers:1,patches:0,finals:1});
+});
+for(const semantic of ['always','material-loss','missing-parent-map','owner-drift','structural-spent']as const)test('recompilation cannot omit required conditions, retry twice, fix owner drift or reuse a spent collection correction: '+semantic,async()=>{
+ const h=harness({semantic});await expect(h.run()).rejects.toThrow('No fresh');expect(h.counts().writers).toBe(0);expect(h.saved).toEqual([]);
+ expect(h.events.filter(e=>e.startsWith('collect:')).length).toBe(semantic==='owner-drift'||semantic==='structural-spent'?1:2);
+});
+
+test('pre-author recompilation does not renew an observation with insufficient remaining budget',async()=>{
+ const h=harness({semantic:'once',oldCapture:true});await expect(h.run()).rejects.toThrow('No fresh');expect(h.events).toEqual(['discovery','collect:Alpha','audit:Alpha']);expect(h.saved).toEqual([]);
+});
+test('producer provider failure stays a service failure; successful recompilation never authorizes another writer after final factual refusal',async()=>{
+ const h=harness({semantic:'once',revisionProviderFailure:true});await expect(h.run()).rejects.toThrow('[transport]');expect(h.counts().writers).toBe(0);expect(h.saved).toEqual([]);
+ const final=harness({semantic:'once',finalRefusal:true});await expect(final.run()).rejects.toThrow('No fresh');expect(final.counts()).toEqual({discovery:1,writers:1,patches:0,finals:1});expect(final.saved).toEqual([]);
+});
+
+test('a spent structural collection correction forbids literal refinement as well as a full recompilation',async()=>{
+ const h=harness({semantic:'structural-then-literal'});await expect(h.run()).rejects.toThrow('No fresh');expect(h.collected[0].collectionCorrected).toBe(true);expect(h.events).toEqual(['discovery','collect:Alpha','audit:Alpha']);expect(h.counts().writers).toBe(0);expect(h.saved).toEqual([]);
+});
+
+for(const usefulness of ['missing','insufficient','duplicates']as const)test('a factual refusal cannot open recompilation when independent usefulness is absent, malformed or insufficient: '+usefulness,async()=>{
+ const h=harness({semantic:'once',usefulness});await expect(h.run()).rejects.toThrow('No fresh');expect(h.events).toEqual(['discovery','collect:Alpha','audit:Alpha']);expect(h.saved).toEqual([]);
 });

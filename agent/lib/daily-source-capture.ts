@@ -8,6 +8,7 @@ export class SourceEvidenceError extends Error {
  constructor(readonly code:string){super('Source evidence rejected ['+code+']');this.name='SourceEvidenceError';}
 }
 const trusted=new WeakSet<object>();
+const CAPTURE_TTL_MS=20*MINUTE_MS;
 const bindings=new WeakMap<object,{urls:readonly string[];at:number}>();
 const sha=(v:unknown)=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
 const normalized=(s:string)=>s.normalize('NFKC').replace(/\s+/gu,' ').trim();
@@ -27,7 +28,7 @@ function check(capture:SourceCapture,items:{url:string}[],now:number){
  const binding=bindings.get(capture)!;
  if(!Number.isFinite(now))return reject('invalid_capture');
  if(now<binding.at)return reject('future_capture');
- if(now-binding.at>20*MINUTE_MS)return reject('expired_capture');
+ if(now-binding.at>CAPTURE_TTL_MS)return reject('expired_capture');
  const urls=itemUrls(items);
  if(urls[0]!==binding.urls[0]||urls.some(url=>!binding.urls.includes(url)))return reject('changed_binding');
  return binding;
@@ -75,6 +76,10 @@ export function createSourceCapture(items:{url:string}[],read:ReadSource[],now=D
 /** Return isolated full records only for the current subset, preserving the original primary URL. */
 export function captureRecords(capture:SourceCapture,items:{url:string}[],now=Date.now()):ReadSource[]{
  check(capture,items,now);const urls=new Set(items.map(x=>x.url));return capture.records.filter(r=>urls.has(r.url)).map(copyRecord);
+}
+/** Remaining lifetime of the original observation; never renews its timestamp or trust. */
+export function captureRemainingMs(capture:SourceCapture,items:{url:string}[],now=Date.now()):number{
+ return CAPTURE_TTL_MS-(now-check(capture,items,now).at);
 }
 export function sourceObservations(capture:SourceCapture,items:{url:string}[]):Map<string,{text:string;retrievedAt:string}>{
  return new Map(captureRecords(capture,items).map(r=>[r.url,{text:normalized(stripped(r.text)),retrievedAt:capture.observedAt}]));

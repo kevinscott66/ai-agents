@@ -463,3 +463,24 @@ no second correction. Only a successful final result can be cached or published.
 Cached articles receive the same fresh reader check before selection; an invalid
 review protocol preserves a private candidate for a later check without approving
 it, while a valid negative reader review removes it from the usable pool.
+
+A structurally valid negative pre-author audit may return controller-only
+recollection eligibility when the original event still has two fully supporting
+owners including the official source. This is permission to research again, never
+fact or copy approval. Owner, hash, observation, schema, unofficial-source, date,
+unknown/contradicted event, novelty and media failures cannot open this path.
+One full fact recompilation uses the same original unexpired capture, its original
+catalogue and the concrete independent objections. It neither re-fetches nor renews
+observations. Its remaining lifetime must cover two normal request timeouts plus
+one minute; the normal request timeout itself is unchanged.
+
+This shares the source-recovery budget with collection binding correction and
+literal fact refinement. A revised collection cannot perform another internal
+binding correction, and its independent audit cannot request more refinement.
+Before the first writer, the complete new matrix and usefulness assessment must
+pass, as must an explicit mapping of every rejected parent claim to known revised
+facts. Required non-event conditions cannot be replaced by the event. An independent
+assessment must confirm that corrected wording preserves the actual material
+conditions; the old rejected phrasing is context, not truth. Missing mapping,
+dropped conditions, another refusal or a service error stops the candidate. A
+factual failure after prose remains terminal and cannot start another author.
