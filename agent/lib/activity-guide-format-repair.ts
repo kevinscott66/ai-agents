@@ -15,7 +15,7 @@ export function guideFormatRepair(raw:string,issues:readonly GuideValidationIssu
   if(issue.path==='caption'||issue.path==='copy'){
    for(const name of ['title','intro','description'])editable.add(name);
    if(Array.isArray(original.steps))original.steps.forEach((_,i)=>editable.add(`steps.${i}.text`));
-  }else if(/^(?:title|project|intro|description|cost|reward|rewardConfidence|deadline|time|funding|investors|items|hashtags|steps(?:\.\d+(?:\.(?:text|risks|url|linkText))?)?)$/.test(issue.path))editable.add(issue.path);
+  }else if(/^(?:title|project|intro|description|cost|reward|rewardConfidence|deadline|rewardDate|time|funding|investors|items|hashtags|steps(?:\.\d+(?:\.(?:text|risks|url|linkText))?)?)$/.test(issue.path))editable.add(issue.path);
  }
  for(const path of [...editable])if(/^steps\.\d+\.text$/.test(path)){const step=path.slice(0,-5);editable.add(step+'.risks');editable.add(step+'.linkText');}
  return{original,editablePaths:[...editable].sort()};
@@ -41,5 +41,5 @@ export function guideFormatRepairIssues(rule:GuideFormatRepair|null,raw:string):
  return isDeepStrictEqual(project(rule.original),project(candidate))?[]:['Format repair changed protected facts, project, sources or an unaffected field; editable paths: '+rule.editablePaths.join(', ')];
 }
 export function guideFormatRepairPolicy(rule:GuideFormatRepair|null):string {
- return rule?'\nЭто только правка формата. Разрешено менять лишь поля '+(rule.editablePaths.join(', ')||'(нет)')+'. Все остальные поля должны точно совпасть с предыдущим JSON: проект, источники, условия награды/затрат/срока и действия не переписывай ради формата. Для замечания о рисках исправь метаданные; для неясного действия уточни только отмеченный шаг, без выдуманной подписи, транзакции или комиссии. После правки будет полная проверка источников.':'';
+ return rule?'\nЭто только правка формата. Разрешено менять лишь поля '+(rule.editablePaths.join(', ')||'(нет)')+'. Все остальные поля должны точно совпасть с предыдущим JSON: проект, источники, условия награды/затрат/срока, rewardDate и действия не переписывай ради формата. Сокращая деталь, сохрани существенные условия во вступлении/шагах; не меняй неразрешённые поля. Для замечания о рисках исправь метаданные; для неясного действия уточни только отмеченный шаг, без выдуманной подписи, транзакции или комиссии. После правки будет полная проверка источников.':'';
 }

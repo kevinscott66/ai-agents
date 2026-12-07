@@ -12,7 +12,7 @@ import{buildWeeklyPending}from'../tools/weekly-draft.ts';
 import{readFileSync}from'node:fs';
 const guide=():ActivityGuidePost=>({title:'Example открыл программу поинтов с заданиями для участников тестирования',project:'Example',intro:'Команда открыла **программу поинтов** для участников тестирования. За выполненные задания начисляются поинты; обмен на токены и денежные выплаты не обещаны.',description:'Example — тестовая платформа для знакомства с продуктом и выполнения заданий программы участия.',steps:[{text:'Откройте страницу программы и прочитайте условия участия.',url:'https://example.com/program',risks:[]},{text:'Подключите отдельный кошелёк для участия в программе.',risks:['wallet']},{text:'Выполните доступные задания и проверьте начисление поинтов.',risks:[]}],cost:'Стоимость не опубликована',reward:'Поинты; токены не обещаны',rewardConfidence:'potential',items:[{text:'Официальная программа',url:'https://example.com/program'},{text:'Независимый разбор',url:'https://example.net/review'}]});
 test('guide matches reference structure without inventing unknown funding, costs, time or tokens',()=>{
- const g=guide(),text=activityGuideCaption(g);expect(text).toContain('Что такое Example?');expect(text).toContain('Как поучаствовать');expect(text).toContain('1.');expect(text).toContain('Подключите отдельный кошелёк');expect(text).not.toContain('Подключение кошелька:');expect(text).toContain('Статус: Потенциально');expect(text).not.toContain('N/A');expect(text).not.toContain('Собрано');expect(text).not.toContain('Время:');expect(text).not.toContain('$0');
+ const g=guide(),text=activityGuideCaption(g);expect(text).toContain('Что такое Example?');expect(text).toContain('Как поучаствовать');expect(text).toContain('1.');expect(text).toContain('Подключите отдельный кошелёк');expect(text).not.toContain('Подключение кошелька:');expect(text).toContain('Статус: Потенциально');expect(text).not.toContain('N/A');expect(text).not.toContain('Собрано');expect(text).toContain('Время: Не указано');expect(text).not.toContain('$0');
  expect(buildFinalText({kind:'guide',guide:g,formatPolicyVersion:GUIDE_POST_VERSION,createdAt:'2026-12-03',previewMsgId:1,dayTitle:g.title,articles:[]})).toBe(text);
 });
 test('unsafe links, missing wallet/capital/transaction labels and overlong guides never become a pending caption',()=>{
@@ -45,16 +45,16 @@ test('all schedules are explicit Moscow and only weekly Sunday is selected',()=>
 test('oversized real-style reward feedback names the exact field and budget for autonomous repair',()=>{
  const g=guide();g.reward='Ежедневные призы; конкретные награды и победителей объявляют после закрытия дня. Токен или аирдроп не подтверждены.';
  g.steps[1].risks=[];
- expect(()=>requireActivityGuidePost(g)).toThrow('reward: expected 2–100');expect(()=>requireActivityGuidePost(g)).toThrow('step 2: missing risk label wallet');
+ expect(()=>requireActivityGuidePost(g)).toThrow('reward: expected 2–45');expect(()=>requireActivityGuidePost(g)).toThrow('step 2: missing risk label wallet');
  g.steps[1].risks=['wallet'];
- g.reward='Ежедневные призы; получение и состав следующих наград не гарантированы.';
+ g.reward='Ежедневные призы; выплата не гарантирована';
  expect(activityGuideCaption(g)).toContain(g.reward);
- const source=readFileSync(new URL('../tools/activity-guide-draft.ts',import.meta.url),'utf8');expect(source).toContain('reward — 2–100');expect(source).toContain('cost — 2–140');
+ const source=readFileSync(new URL('../tools/activity-guide-draft.ts',import.meta.url),'utf8');expect(source).toContain('reward — 2–45');expect(source).toContain('cost — 2–40');
 });
 
-test('unknown reward is omitted without claiming absence, zero payout or a guaranteed reward',()=>{
+test('unknown reward is disclosed without claiming absence, zero payout or a guaranteed reward',()=>{
  const g=guide();g.intro='В тестовой сети открыты **приватные переводы** для участников тестирования. Можно изучить интерфейс и выполнить действия **на тестовых активах**.';g.reward=null;g.rewardConfidence='unknown';
- const text=activityGuideCaption(g);expect(text).toContain('Как поучаствовать');expect(text).toContain('Траты:');for(const unwanted of ['Награда:','Статус награды:','не гарантирована','Награды нет','$0'])expect(text).not.toContain(unwanted);
+ const text=activityGuideCaption(g);expect(text).toContain('Как поучаствовать');expect(text).toContain('Траты:');for(const unwanted of ['Статус награды:','не гарантирована','Награды нет','$0'])expect(text).not.toContain(unwanted);
  g.reward='Обещанные токены';expect(()=>requireActivityGuidePost(g)).toThrow('must be null');
  g.reward=null;g.rewardConfidence='confirmed';expect(()=>requireActivityGuidePost(g)).toThrow('reward');
 });
@@ -67,7 +67,7 @@ test('reference guide keeps inline actions, concise details and safe relevant ta
 });
 test('guide v4 hides only italic hashtags while preserving old captions, plain text and emoji',()=>{
  for(const hashtags of [undefined,['Example','Test_net','Поинты']]){
-  const g=guide();g.hashtags=hashtags;const current=activityGuideCaption(g),old=activityGuideCaptionForVersion(g,3);
+  const g=guide();g.hashtags=hashtags;const current=activityGuideCaptionForVersion(g,4),old=activityGuideCaptionForVersion(g,3);
   const tags=hashtags?.map(t=>'#'+t).join(' ')??'#Example';
   expect(current).toBe(old.slice(0,-tags.length)+'||*'+tags+'*||');
   expect(activityGuideCaptionForVersion(g,2)).toBe(old.replace('[Официальный источник]','[Анонс проекта]'));
@@ -80,7 +80,7 @@ test('guide v4 hides only italic hashtags while preserving old captions, plain t
   }
   expect(buildCustomEmojiEntities(plain,entities)).toEqual(buildCustomEmojiEntities(oldPlain,oldEntities));
  }
- expect(GUIDE_POST_VERSION).toBe(4);expect(SUPPORTED_GUIDE_POST_VERSIONS).toEqual([1,2,3,4]);
+ expect(GUIDE_POST_VERSION).toBe(5);expect(SUPPORTED_GUIDE_POST_VERSIONS).toEqual([1,2,3,4,5]);
  expect(()=>activityGuideCaptionForVersion(guide(),99)).toThrow('Unsupported');
 });
 test('message signature cannot lose its risk metadata even without repeated visible badges',()=>{

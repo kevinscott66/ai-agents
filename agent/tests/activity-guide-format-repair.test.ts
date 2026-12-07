@@ -40,9 +40,9 @@ test('a forbidden format fact upgrade never reaches factual approval or pending'
 
 test('current guide source label is accurate for instructions and old pending captions stay exact',()=>{
  const g=parseActivityGuidePost(serialize(base()));const current=activityGuideCaption(g),v3=activityGuideCaptionForVersion(g,3),old=activityGuideCaptionForVersion(g,2);
- expect(GUIDE_POST_VERSION).toBe(4);expect(current).toContain('[Официальный источник](https://example.com/program)');expect(old).toBe(v3.replace('[Официальный источник]','[Анонс проекта]'));
+ expect(GUIDE_POST_VERSION).toBe(5);expect(current).toContain('[Официальный источник](https://example.com/program)');expect(old).toBe(v3.replace('[Официальный источник]','[Анонс проекта]'));
  const pending={kind:'guide' as const,guide:g,formatPolicyVersion:2,createdAt:'2026-12-06T14:00:00Z',previewMsgId:1,dayTitle:g.title,articles:[]};
- expect(buildFinalText(pending)).toBe(old);expect(buildFinalText({...pending,formatPolicyVersion:3})).toBe(v3);expect(buildFinalText({...pending,formatPolicyVersion:4})).toBe(current);
+ expect(buildFinalText(pending)).toBe(old);expect(buildFinalText({...pending,formatPolicyVersion:3})).toBe(v3);expect(buildFinalText({...pending,formatPolicyVersion:4})).toBe(activityGuideCaptionForVersion(g,4));expect(buildFinalText({...pending,formatPolicyVersion:5})).toBe(current);
  expect(()=>buildFinalText({...pending,formatPolicyVersion:99})).toThrow('Unsupported');
  expect(()=>activityGuideCaptionForVersion(g,99)).toThrow('Unsupported');
 });
