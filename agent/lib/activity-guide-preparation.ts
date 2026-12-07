@@ -21,7 +21,7 @@ export async function prepareActivityGuide(at:string,history:readonly PriorPubli
   let g:ActivityGuidePost,caption:string;
   try{
    const protectedIssues=formatRepair?guideFormatRepairIssues(formatRule,raw):[];
-   let invalid:unknown;try{g=parseActivityGuidePost(raw);caption=activityGuideCaption(g);}catch(error){invalid=error;}
+   let invalid:unknown;try{g=parseActivityGuidePost(raw,{requireEstimatedTime:true});caption=activityGuideCaption(g);}catch(error){invalid=error;}
    if(protectedIssues.length)throw Error(protectedIssues.join('; ')+(invalid?'; '+String(invalid):''));
    if(invalid)throw invalid;
    lastProject=g!.project;

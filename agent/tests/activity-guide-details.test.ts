@@ -32,7 +32,7 @@ test('new current detail fields cannot leak editorial audit residue; legacy vali
  }
 });
 test('reward receipt date is protected during unrelated format repair and reaches full source QA',async()=>{
- const g=guide();g.rewardDate='После расчёта';const rule=guideFormatRepair(raw(g),[{path:'steps.1.risks',message:'risk',code:'risk-missing'}])!;
+ const g=guide();g.time='≈5–10 мин';g.rewardDate='После расчёта';const rule=guideFormatRepair(raw(g),[{path:'steps.1.risks',message:'risk',code:'risk-missing'}])!;
  const altered=structuredClone(g);altered.rewardDate='Сегодня';expect(guideFormatRepairIssues(rule,raw(altered))).toHaveLength(1);
  const dateRule=guideFormatRepair(raw(g),[{path:'rewardDate',message:'too long',code:'field'}])!;expect(dateRule.editablePaths).toEqual(['rewardDate']);
  let writes=0,checks=0;

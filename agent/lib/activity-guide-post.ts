@@ -25,9 +25,15 @@ export function activityGuideHistory(g:ActivityGuidePost,history:readonly (strin
   row=>row.title.toLocaleLowerCase().trim()===g.title.toLocaleLowerCase().trim()?0:row.kind==='guide'?1:row.kind==='news'?3:2);
 }
 const text=(value:unknown,min:number,max:number):value is string=>typeof value==='string'&&value.trim().length>=min&&value.length<=max&&!/<[^>]*>|https?:\/\/|(?:javascript|data|vbscript):/iu.test(value);
-export function parseActivityGuidePost(raw:string):ActivityGuidePost {
+export function parseActivityGuidePost(raw:string,options:{requireEstimatedTime?:boolean}={}):ActivityGuidePost {
  const parsed=extractModelObject(raw) as {guide?:ActivityGuidePost};if(!parsed.guide)throw Error('No current participation program found');
- requireActivityGuidePost(parsed.guide,true);return parsed.guide;
+ const issues:GuideValidationIssue[]=[];
+ try{requireActivityGuidePost(parsed.guide,true);}catch(error){if(!(error instanceof GuideValidationError))throw error;issues.push(...error.issues);}
+ if(options.requireEstimatedTime){
+  const duration=typeof parsed.guide.time==='string'?parsed.guide.time.match(/^≈\s*([1-9]\d{0,2})(?:[–-]([1-9]\d{0,2}))?\s*(?:мин|ч)$/u):null;
+  if(!duration||(duration[2]&&Number(duration[2])<Number(duration[1])))issues.push({path:'time',code:'field',message:'time: укажи примерное время по проверенным шагам для новичка в формате «≈5–10 мин» или «≈1–2 ч», не общий норматив; ожидание сети/крана укажи отдельно в шаге.'});
+ }
+ if(issues.length)throw new GuideValidationError(issues);return parsed.guide;
 }
 export interface GuideValidationIssue {path:string;message:string;code:'shape'|'field'|'risk-missing'|'risk-disclosure'|'copy'|'caption';}
 export class GuideValidationError extends Error {
