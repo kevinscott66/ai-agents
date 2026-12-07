@@ -59,12 +59,12 @@ export function fitDailyStories<T extends DailyStory>(title:string,createdAt:str
  if(!selected.length)throw Error('ТЗ: ни один полный пункт не помещается в подпись');
  return selected;
 }
-/** Telegram may split one bold entity at a link boundary; compare coverage. */
+/** Telegram splits formatting at links/hashtags; compare exact character coverage. */
 export function sameChannelEntities(expected:any[],actual:any[]):boolean {
- for(const type of ['MessageEntityBold','MessageEntityTextUrl','MessageEntityCustomEmoji']) {
+ for(const type of ['MessageEntityBold','MessageEntityItalic','MessageEntitySpoiler','MessageEntityTextUrl','MessageEntityCustomEmoji']) {
   if([...expected,...actual].some(e=>!Number.isInteger(e.offset)||!Number.isInteger(e.length)||e.offset<0||e.length<1||e.offset+e.length>4096))return false;
   const rows=(xs:any[])=>xs.filter(x=>x.className===type);
-  if(type==='MessageEntityBold') {
+  if(['MessageEntityBold','MessageEntityItalic','MessageEntitySpoiler'].includes(type)) {
    const coverage=(xs:any[])=>new Set(rows(xs).flatMap(e=>Array.from({length:e.length},(_,i)=>e.offset+i)));
    const a=coverage(expected),b=coverage(actual);if(a.size!==b.size||[...a].some(i=>!b.has(i)))return false;
   }else{
