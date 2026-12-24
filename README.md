@@ -1,5 +1,7 @@
 # ai-agents
 
+[English](README.md) · [Русский](README.ru.md)
+
 A multi-agent assistant with a twelve-role software team, Telegram integration
 and an authenticated API for a native iPhone client. Each role is an autonomous agent with its own system prompt,
 permission envelope and audit trail; a shared orchestrator routes conversation,
